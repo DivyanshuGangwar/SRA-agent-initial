@@ -1,0 +1,4 @@
+boto3>=1.35.0
+pydantic>=2.5.0
+ulid-py>=1.1.0
+PyJWT[crypto]>=2.8.0

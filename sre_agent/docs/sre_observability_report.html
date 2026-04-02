@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SRE Observability Platform — Root Cause Correlation Engine</title>
+<style>
+  @page {
+    size: A4;
+    margin: 20mm 18mm;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    color: #1a1a2e;
+    line-height: 1.6;
+    background: #fff;
+    padding: 40px;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  /* Cover / Header */
+  .cover {
+    text-align: center;
+    padding: 50px 0 40px;
+    border-bottom: 3px solid #0f3460;
+    margin-bottom: 40px;
+  }
+  .cover h1 {
+    font-size: 28px;
+    color: #0f3460;
+    margin-bottom: 8px;
+    letter-spacing: -0.5px;
+  }
+  .cover .subtitle {
+    font-size: 18px;
+    color: #16213e;
+    font-weight: 300;
+    margin-bottom: 20px;
+  }
+  .cover .meta {
+    font-size: 13px;
+    color: #666;
+  }
+  .cover .meta span { margin: 0 12px; }
+
+  /* Section headings */
+  h2 {
+    font-size: 20px;
+    color: #0f3460;
+    border-bottom: 2px solid #e94560;
+    padding-bottom: 6px;
+    margin: 36px 0 16px;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 16px;
+    color: #16213e;
+    margin: 24px 0 10px;
+    page-break-after: avoid;
+  }
+  h4 {
+    font-size: 14px;
+    color: #533483;
+    margin: 16px 0 8px;
+  }
+
+  p { margin: 8px 0; font-size: 14px; }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 20px;
+    font-size: 13px;
+    page-break-inside: avoid;
+  }
+  th {
+    background: #0f3460;
+    color: #fff;
+    padding: 8px 12px;
+    text-align: left;
+    font-weight: 600;
+  }
+  td {
+    padding: 7px 12px;
+    border-bottom: 1px solid #e0e0e0;
+  }
+  tr:nth-child(even) td { background: #f8f9fa; }
+  tr:hover td { background: #eef2ff; }
+
+  /* Code blocks */
+  pre {
+    background: #1a1a2e;
+    color: #e0e0e0;
+    padding: 16px 20px;
+    border-radius: 6px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin: 10px 0 16px;
+    page-break-inside: avoid;
+  }
+  code {
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+  }
+  .inline-code {
+    background: #eef2ff;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 13px;
+    color: #533483;
+  }
+
+  /* Colored keywords in code */
+  .kw { color: #c792ea; }
+  .str { color: #c3e88d; }
+  .num { color: #f78c6c; }
+  .cmt { color: #676e95; font-style: italic; }
+  .fn { color: #82aaff; }
+  .op { color: #89ddff; }
+
+  /* Callout boxes */
+  .callout {
+    border-left: 4px solid;
+    padding: 12px 16px;
+    margin: 16px 0;
+    border-radius: 0 6px 6px 0;
+    font-size: 13.5px;
+    page-break-inside: avoid;
+  }
+  .callout-blue { border-color: #0f3460; background: #eef2ff; }
+  .callout-red { border-color: #e94560; background: #fff5f5; }
+  .callout-green { border-color: #2ecc71; background: #f0fff4; }
+  .callout-amber { border-color: #f39c12; background: #fffbeb; }
+  .callout strong { display: block; margin-bottom: 4px; }
+
+  /* Timeline */
+  .timeline {
+    position: relative;
+    margin: 20px 0 20px 20px;
+    padding-left: 24px;
+    border-left: 3px solid #0f3460;
+  }
+  .timeline-event {
+    position: relative;
+    margin-bottom: 18px;
+    page-break-inside: avoid;
+  }
+  .timeline-event::before {
+    content: '';
+    position: absolute;
+    left: -32px;
+    top: 4px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+  }
+  .timeline-event.critical::before { background: #e94560; }
+  .timeline-event.warning::before { background: #f39c12; }
+  .timeline-event.info::before { background: #3498db; }
+  .timeline-event .time {
+    font-size: 12px;
+    color: #888;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .timeline-event .title {
+    font-weight: 600;
+    font-size: 14px;
+    color: #1a1a2e;
+    margin: 2px 0;
+  }
+  .timeline-event .desc {
+    font-size: 13px;
+    color: #555;
+  }
+  .timeline-event .badge {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .badge-critical { background: #fce4ec; color: #c62828; }
+  .badge-warning { background: #fff8e1; color: #e65100; }
+  .badge-info { background: #e3f2fd; color: #1565c0; }
+
+  /* Diagram box */
+  .diagram {
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 20px;
+    margin: 16px 0;
+    text-align: center;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 13px;
+    line-height: 1.8;
+    page-break-inside: avoid;
+  }
+  .diagram .arrow { color: #e94560; font-weight: bold; }
+  .diagram .comp {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 4px;
+    margin: 2px;
+  }
+  .comp-red { background: #fce4ec; border: 1px solid #e94560; color: #c62828; }
+  .comp-amber { background: #fff8e1; border: 1px solid #f39c12; color: #e65100; }
+  .comp-blue { background: #e3f2fd; border: 1px solid #2196f3; color: #1565c0; }
+  .comp-green { background: #e8f5e9; border: 1px solid #4caf50; color: #2e7d32; }
+
+  /* Formula */
+  .formula {
+    background: #f0f4ff;
+    border: 1px solid #c5cae9;
+    border-radius: 6px;
+    padding: 16px 24px;
+    margin: 14px 0;
+    text-align: center;
+    font-size: 15px;
+    page-break-inside: avoid;
+  }
+  .formula .main {
+    font-weight: 700;
+    color: #0f3460;
+    font-size: 16px;
+    margin-bottom: 8px;
+  }
+  .formula .note {
+    font-size: 12px;
+    color: #666;
+  }
+
+  /* Score bar */
+  .score-bar {
+    display: flex;
+    align-items: center;
+    margin: 4px 0;
+    font-size: 13px;
+  }
+  .score-bar .label { width: 260px; }
+  .score-bar .bar-bg {
+    flex: 1;
+    height: 18px;
+    background: #eee;
+    border-radius: 9px;
+    overflow: hidden;
+    margin: 0 10px;
+  }
+  .score-bar .bar-fill {
+    height: 100%;
+    border-radius: 9px;
+    transition: width 0.3s;
+  }
+  .bar-red { background: linear-gradient(90deg, #e94560, #ff6b6b); }
+  .bar-amber { background: linear-gradient(90deg, #f39c12, #f9ca24); }
+  .bar-blue { background: linear-gradient(90deg, #0f3460, #3498db); }
+  .score-bar .value { width: 50px; text-align: right; font-weight: 700; }
+
+  /* Page break utility */
+  .page-break { page-break-before: always; }
+
+  /* List styling */
+  ul, ol { margin: 8px 0 8px 24px; font-size: 14px; }
+  li { margin: 4px 0; }
+
+  /* Footer */
+  .footer {
+    margin-top: 50px;
+    padding-top: 16px;
+    border-top: 1px solid #dee2e6;
+    font-size: 11px;
+    color: #999;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- COVER -->
+<!-- ============================================================ -->
+<div class="cover">
+  <h1>SRE Observability Platform</h1>
+  <div class="subtitle">Root Cause Correlation Engine &amp; Fault Simulation Plan</div>
+  <div class="meta">
+    <span>Personal Assistant — AWS Serverless</span>
+    <span>|</span>
+    <span>February 2026</span>
+    <span>|</span>
+    <span>v1.0</span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- TABLE OF CONTENTS -->
+<!-- ============================================================ -->
+<h2>Table of Contents</h2>
+<ol style="font-size: 14px; line-height: 2;">
+  <li><strong>Architecture Overview</strong> — System context and data sources</li>
+  <li><strong>Root Cause Correlation Engine</strong> — How it works
+    <ol type="a" style="margin-left: 20px; line-height: 2;">
+      <li>Phase 1: Graph Traversal (Neo4j)</li>
+      <li>Phase 2: Event Collection (DynamoDB)</li>
+      <li>Phase 3: Relevance Scoring Algorithm</li>
+      <li>Phase 4: Probable Cause Selection</li>
+    </ol>
+  </li>
+  <li><strong>Fault Simulation Plan</strong> — Bedrock throttling cascade</li>
+  <li><strong>Simulation Results</strong> — Verified output and scoring</li>
+  <li><strong>Observability Dashboard</strong> — Three-panel UI</li>
+</ol>
+
+<!-- ============================================================ -->
+<!-- SECTION 1: ARCHITECTURE OVERVIEW -->
+<!-- ============================================================ -->
+<h2>1. Architecture Overview</h2>
+
+<p>The correlation engine sits at the intersection of two data sources, joining <strong>structural knowledge</strong> (how components are connected) with <strong>temporal events</strong> (what happened and when).</p>
+
+<div class="diagram">
+  <div style="margin-bottom: 12px; font-weight: 700; font-family: sans-serif; color: #0f3460;">Data Sources</div>
+  <div style="display: flex; justify-content: space-around; flex-wrap: wrap;">
+    <div style="text-align: center; margin: 10px;">
+      <div class="comp comp-blue" style="font-size: 14px; padding: 8px 16px;">Neo4j Graph DB</div>
+      <div style="font-family: sans-serif; font-size: 12px; color: #666; margin-top: 6px;">
+        34 nodes &bull; 71 edges<br>
+        Architecture topology<br>
+        Dependency relationships
+      </div>
+    </div>
+    <div style="font-size: 24px; padding-top: 20px;" class="arrow">&rarr; JOIN &larr;</div>
+    <div style="text-align: center; margin: 10px;">
+      <div class="comp comp-amber" style="font-size: 14px; padding: 8px 16px;">DynamoDB Events Table</div>
+      <div style="font-family: sans-serif; font-size: 12px; color: #666; margin-top: 6px;">
+        Alarms &bull; Deployments<br>
+        Anomalies &bull; Config changes<br>
+        TTL: 90 days
+      </div>
+    </div>
+  </div>
+  <div style="margin-top: 16px;" class="arrow">&darr;</div>
+  <div style="margin-top: 8px;">
+    <div class="comp comp-red" style="font-size: 14px; padding: 8px 16px;">Correlation Engine</div>
+  </div>
+  <div style="font-family: sans-serif; font-size: 12px; color: #666; margin-top: 6px;">
+    Ranked probable causes with relevance scores
+  </div>
+</div>
+
+<div class="callout callout-blue">
+  <strong>Key Insight</strong>
+  Traditional alerting tells you <em>what</em> is broken. The correlation engine tells you <em>why</em> it broke by walking the dependency graph upstream from the symptom and checking what changed.
+</div>
+
+<!-- ============================================================ -->
+<!-- SECTION 2: CORRELATION ENGINE -->
+<!-- ============================================================ -->
+<h2 class="page-break">2. Root Cause Correlation Engine</h2>
+
+<p>When an engineer investigates a component (e.g., <span class="inline-code">chat-message</span> showing errors), the engine executes a 4-phase pipeline to identify probable root causes.</p>
+
+<!-- Phase 1 -->
+<h3>Phase 1: Graph Traversal (Neo4j)</h3>
+
+<p>The engine queries Neo4j to discover all <strong>upstream dependencies</strong> &mdash; the components that the symptomatic service depends on, up to a configurable depth (default: 3 hops).</p>
+
+<pre><code><span class="kw">MATCH</span> path = (n {name: <span class="str">$symptom</span>})-[*1..<span class="num">3</span>]->(upstream)
+<span class="kw">WHERE NOT</span> upstream:Workflow <span class="kw">AND</span> upstream.name &lt;&gt; <span class="str">$symptom</span>
+<span class="kw">WITH</span> upstream, length(path) <span class="kw">AS</span> depth,
+     [node <span class="kw">IN</span> nodes(path) | node.name] <span class="kw">AS</span> pathNames
+<span class="kw">RETURN DISTINCT</span> upstream.name <span class="kw">AS</span> name,
+       min(depth) <span class="kw">AS</span> depth,
+       collect(pathNames)[0] <span class="kw">AS</span> path
+<span class="kw">ORDER BY</span> depth</code></pre>
+
+<p>Each upstream node is returned with:</p>
+<ul>
+  <li><strong>name</strong> &mdash; the component (e.g., <span class="inline-code">Nova Micro</span>, <span class="inline-code">WebSocket API</span>)</li>
+  <li><strong>depth</strong> &mdash; hop count (1 = direct, 2 = transitive, 3 = far upstream)</li>
+  <li><strong>path</strong> &mdash; full dependency chain from symptom to upstream</li>
+</ul>
+
+<div class="callout callout-amber">
+  <strong>Implementation Note</strong>
+  Neo4j does not support parameterized variable-length paths (<span class="inline-code">[*1..$max_depth]</span>). The engine uses f-string interpolation with <span class="inline-code">int()</span> validation to prevent injection.
+</div>
+
+<!-- Phase 2 -->
+<h3>Phase 2: Event Collection (DynamoDB)</h3>
+
+<p>For each component in the dependency chain (including the symptom itself), the engine queries DynamoDB for recent events within the time window (default: 24 hours).</p>
+
+<table>
+  <tr>
+    <th>Event Source</th>
+    <th>Relationship Tag</th>
+    <th>Base Relevance</th>
+  </tr>
+  <tr>
+    <td>Symptom component itself</td>
+    <td><span class="inline-code">self</span></td>
+    <td>0.5 (baseline &mdash; these are symptoms, not causes)</td>
+  </tr>
+  <tr>
+    <td>Direct upstream (depth 1)</td>
+    <td><span class="inline-code">upstream-1</span></td>
+    <td>Calculated by scoring algorithm</td>
+  </tr>
+  <tr>
+    <td>Transitive upstream (depth 2)</td>
+    <td><span class="inline-code">upstream-2</span></td>
+    <td>Calculated by scoring algorithm</td>
+  </tr>
+  <tr>
+    <td>Far upstream (depth 3)</td>
+    <td><span class="inline-code">upstream-3</span></td>
+    <td>Calculated by scoring algorithm</td>
+  </tr>
+</table>
+
+<p>DynamoDB table schema uses <span class="inline-code">component</span> as partition key and <span class="inline-code">timestamp</span> as sort key, with GSIs on <span class="inline-code">eventType</span> and <span class="inline-code">severity</span> for efficient queries.</p>
+
+<!-- Phase 3 -->
+<h3 class="page-break">Phase 3: Relevance Scoring Algorithm</h3>
+
+<p>Each upstream event receives a <strong>relevance score</strong> between 0 and 1, calculated from three factors multiplied together:</p>
+
+<div class="formula">
+  <div class="main">score = proximity &times; type_multiplier &times; severity_multiplier</div>
+  <div class="note">With a causal-event floor applied for deployments and config changes</div>
+</div>
+
+<h4>Factor 1: Proximity Score</h4>
+<p>Closer upstream dependencies are more likely to be the root cause. Proximity decays linearly with depth:</p>
+
+<div class="formula">
+  <div class="main">proximity = 1.0 &minus; ((depth &minus; 1) / max_depth) &times; 0.5</div>
+</div>
+
+<table>
+  <tr>
+    <th>Depth</th>
+    <th>Relationship</th>
+    <th>Proximity Score</th>
+    <th>Rationale</th>
+  </tr>
+  <tr>
+    <td>1</td>
+    <td>Direct dependency</td>
+    <td><strong>1.00</strong></td>
+    <td>Most likely cause &mdash; immediate upstream</td>
+  </tr>
+  <tr>
+    <td>2</td>
+    <td>Transitive dependency</td>
+    <td><strong>0.83</strong></td>
+    <td>Still likely, one layer removed</td>
+  </tr>
+  <tr>
+    <td>3</td>
+    <td>Far upstream</td>
+    <td><strong>0.67</strong></td>
+    <td>Possible but less direct</td>
+  </tr>
+</table>
+
+<h4>Factor 2: Event Type Multiplier</h4>
+<p>Events that represent <em>changes</em> to the system are more likely root causes than events that represent <em>symptoms</em>:</p>
+
+<table>
+  <tr>
+    <th>Event Type</th>
+    <th>Multiplier</th>
+    <th>Rationale</th>
+  </tr>
+  <tr>
+    <td><span class="inline-code">deployment</span></td>
+    <td><strong>1.00</strong></td>
+    <td>Most likely to introduce issues &mdash; new code, new versions</td>
+  </tr>
+  <tr>
+    <td><span class="inline-code">change</span></td>
+    <td><strong>0.95</strong></td>
+    <td>Config changes can alter behavior</td>
+  </tr>
+  <tr>
+    <td><span class="inline-code">anomaly</span></td>
+    <td><strong>0.85</strong></td>
+    <td>ML-detected deviations &mdash; strong signal</td>
+  </tr>
+  <tr>
+    <td><span class="inline-code">alarm</span></td>
+    <td><strong>0.80</strong></td>
+    <td>Threshold-based &mdash; could be cause or symptom</td>
+  </tr>
+</table>
+
+<h4>Factor 3: Severity Multiplier</h4>
+
+<table>
+  <tr>
+    <th>Severity</th>
+    <th>Multiplier</th>
+  </tr>
+  <tr>
+    <td><span style="color: #e94560; font-weight: 700;">critical</span></td>
+    <td><strong>1.00</strong></td>
+  </tr>
+  <tr>
+    <td><span style="color: #f39c12; font-weight: 700;">warning</span></td>
+    <td><strong>0.80</strong></td>
+  </tr>
+  <tr>
+    <td><span style="color: #3498db; font-weight: 700;">info</span></td>
+    <td><strong>0.50</strong></td>
+  </tr>
+</table>
+
+<h4>Causal Event Floor</h4>
+
+<div class="callout callout-red">
+  <strong>Critical Design Decision</strong>
+  Deployments and config changes are <em>inherently causal</em>. A deployment is always logged with <span class="inline-code">info</span> severity (you don't know it will cause problems when you deploy). Without a floor, the raw score would be <span class="inline-code">1.0 &times; 1.0 &times; 0.5 = 0.50</span> &mdash; too low to be a probable cause. The floor ensures causal events are always considered.
+</div>
+
+<pre><code><span class="cmt"># Causal events get a relevance floor</span>
+<span class="kw">if</span> event_type <span class="kw">in</span> (<span class="str">"deployment"</span>, <span class="str">"change"</span>):
+    score = <span class="fn">max</span>(score, proximity * <span class="num">0.85</span>)</code></pre>
+
+<p>This means a deployment at depth 1 scores at least <span class="inline-code">1.0 &times; 0.85 = 0.850</span>, always above the probable cause threshold.</p>
+
+<!-- Phase 4 -->
+<h3>Phase 4: Probable Cause Selection</h3>
+
+<p>After scoring, events are filtered into <strong>probable causes</strong> based on three criteria:</p>
+
+<ol>
+  <li>Relevance score <strong>&ge; 0.6</strong> (high confidence threshold)</li>
+  <li>Event type is <span class="inline-code">deployment</span>, <span class="inline-code">change</span>, <span class="inline-code">alarm</span>, or <span class="inline-code">anomaly</span></li>
+  <li><strong>Not a self-event</strong> &mdash; symptoms on the queried component are excluded (they are effects, not causes)</li>
+</ol>
+
+<pre><code>probable_causes = [
+    c <span class="kw">for</span> c <span class="kw">in</span> all_correlated
+    <span class="kw">if</span> c.relevance_score >= <span class="num">0.6</span>
+    <span class="kw">and</span> c.event[<span class="str">"eventType"</span>] <span class="kw">in</span> (<span class="str">"deployment"</span>, <span class="str">"change"</span>, <span class="str">"alarm"</span>, <span class="str">"anomaly"</span>)
+    <span class="kw">and</span> c.relationship_to_symptom != <span class="str">"self"</span>
+]</code></pre>
+
+<!-- ============================================================ -->
+<!-- SECTION 3: FAULT SIMULATION PLAN -->
+<!-- ============================================================ -->
+<h2 class="page-break">3. Fault Simulation Plan</h2>
+
+<h3>Scenario: Bedrock Throttling &rarr; Chat Failure Cascade</h3>
+
+<p>The simulation injects a realistic cascading failure that mirrors what would happen if AWS applies a Bedrock model update that introduces latency changes, causing throttling that cascades through the chat pipeline to the user-facing WebSocket API.</p>
+
+<div class="diagram">
+  <div style="font-weight: 700; font-family: sans-serif; color: #0f3460; margin-bottom: 16px;">Failure Cascade Path</div>
+  <div>
+    <span class="comp comp-blue">Nova Micro (Bedrock)</span>
+    <span class="arrow">&nbsp;&rarr;&nbsp;</span>
+    <span class="comp comp-red">chat-message Lambda</span>
+    <span class="arrow">&nbsp;&rarr;&nbsp;</span>
+    <span class="comp comp-amber">api-conversations</span>
+  </div>
+  <div style="margin-top: 8px;">
+    <span class="comp comp-red">chat-message Lambda</span>
+    <span class="arrow">&nbsp;&rarr;&nbsp;</span>
+    <span class="comp comp-amber">WebSocket API</span>
+    <span class="arrow">&nbsp;&rarr;&nbsp;</span>
+    <span class="comp comp-green">User (sees errors)</span>
+  </div>
+</div>
+
+<h3>Event Timeline</h3>
+
+<p>8 events are injected with backdated timestamps to simulate a 20-minute cascading failure:</p>
+
+<div class="timeline">
+  <div class="timeline-event info">
+    <div class="time">T &minus; 20 min</div>
+    <div class="title">Nova Micro: model version updated by AWS <span class="badge badge-info">INFO</span></div>
+    <div class="desc">AWS applied a model update to us.amazon.nova-micro-v1:0. New version includes latency changes. <strong>This is the root cause.</strong></div>
+  </div>
+
+  <div class="timeline-event warning">
+    <div class="time">T &minus; 15 min</div>
+    <div class="title">Nova Micro: bedrock-throttles alarm triggered <span class="badge badge-warning">WARNING</span></div>
+    <div class="desc">3 out of 3 datapoints [3.0, 5.0, 4.0] exceeded threshold (2.0). First visible symptom on the root cause component.</div>
+  </div>
+
+  <div class="timeline-event warning">
+    <div class="time">T &minus; 10 min</div>
+    <div class="title">chat-message: app-errors alarm triggered <span class="badge badge-warning">WARNING</span></div>
+    <div class="desc">Application error count exceeded threshold. Errors caused by upstream Bedrock ThrottlingException.</div>
+  </div>
+
+  <div class="timeline-event critical">
+    <div class="time">T &minus; 8 min</div>
+    <div class="title">Nova Micro: ThrottlingException rate critical <span class="badge badge-critical">CRITICAL</span></div>
+    <div class="desc">Bedrock API returning ThrottlingException for 80% of requests. Alarm escalation.</div>
+  </div>
+
+  <div class="timeline-event critical">
+    <div class="time">T &minus; 5 min</div>
+    <div class="title">chat-message: app-errors-anomaly alarm triggered <span class="badge badge-critical">CRITICAL</span></div>
+    <div class="desc">ML anomaly detection band breached. Error rate 4x above expected baseline (ANOMALY_DETECTION_BAND).</div>
+  </div>
+
+  <div class="timeline-event warning">
+    <div class="time">T &minus; 3 min</div>
+    <div class="title">api-conversations: app-errors alarm triggered <span class="badge badge-warning">WARNING</span></div>
+    <div class="desc">Conversation listing returning errors. Cascade from chat-message failures.</div>
+  </div>
+
+  <div class="timeline-event critical">
+    <div class="time">T &minus; 1 min</div>
+    <div class="title">chat-message: runtime-errors alarm triggered <span class="badge badge-critical">CRITICAL</span></div>
+    <div class="desc">Lambda function timing out after 120 seconds waiting for Bedrock ConverseStream API response.</div>
+  </div>
+
+  <div class="timeline-event warning">
+    <div class="time">T &minus; 0 min</div>
+    <div class="title">WebSocket API: 5xx error rate alarm triggered <span class="badge badge-warning">WARNING</span></div>
+    <div class="desc">WebSocket API returning 5xx errors due to backend Lambda failures. User-visible impact.</div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SECTION 4: SIMULATION RESULTS -->
+<!-- ============================================================ -->
+<h2 class="page-break">4. Simulation Results</h2>
+
+<h3>Root Cause Query: <span class="inline-code">chat-message</span></h3>
+
+<p>When an engineer queries "What's causing issues in <span class="inline-code">chat-message</span>?", the engine returns:</p>
+
+<h4>Probable Causes (ranked by relevance)</h4>
+
+<div style="margin: 16px 0;">
+  <div class="score-bar">
+    <div class="label"><strong>Nova Micro</strong> &mdash; deployment (info)</div>
+    <div class="bar-bg"><div class="bar-fill bar-red" style="width: 85%;"></div></div>
+    <div class="value">0.850</div>
+  </div>
+  <div class="score-bar">
+    <div class="label"><strong>Nova Micro</strong> &mdash; alarm (critical)</div>
+    <div class="bar-bg"><div class="bar-fill bar-red" style="width: 80%;"></div></div>
+    <div class="value">0.800</div>
+  </div>
+  <div class="score-bar">
+    <div class="label"><strong>WebSocket API</strong> &mdash; alarm (warning)</div>
+    <div class="bar-bg"><div class="bar-fill bar-amber" style="width: 64%;"></div></div>
+    <div class="value">0.640</div>
+  </div>
+  <div class="score-bar">
+    <div class="label"><strong>Nova Micro</strong> &mdash; alarm (warning)</div>
+    <div class="bar-bg"><div class="bar-fill bar-amber" style="width: 64%;"></div></div>
+    <div class="value">0.640</div>
+  </div>
+</div>
+
+<h4>Score Breakdown</h4>
+
+<table>
+  <tr>
+    <th>Score</th>
+    <th>Component</th>
+    <th>Relationship</th>
+    <th>Type</th>
+    <th>Severity</th>
+    <th>Calculation</th>
+  </tr>
+  <tr>
+    <td><strong>0.850</strong></td>
+    <td>Nova Micro</td>
+    <td>upstream-1</td>
+    <td>deployment</td>
+    <td>info</td>
+    <td>max(1.0&times;1.0&times;0.5, 1.0&times;0.85) = 0.850</td>
+  </tr>
+  <tr>
+    <td><strong>0.800</strong></td>
+    <td>Nova Micro</td>
+    <td>upstream-1</td>
+    <td>alarm</td>
+    <td>critical</td>
+    <td>1.0 &times; 0.8 &times; 1.0 = 0.800</td>
+  </tr>
+  <tr>
+    <td><strong>0.640</strong></td>
+    <td>WebSocket API</td>
+    <td>upstream-1</td>
+    <td>alarm</td>
+    <td>warning</td>
+    <td>1.0 &times; 0.8 &times; 0.8 = 0.640</td>
+  </tr>
+  <tr>
+    <td><strong>0.640</strong></td>
+    <td>Nova Micro</td>
+    <td>upstream-1</td>
+    <td>alarm</td>
+    <td>warning</td>
+    <td>1.0 &times; 0.8 &times; 0.8 = 0.640</td>
+  </tr>
+  <tr style="color: #999;">
+    <td>0.500</td>
+    <td>chat-message</td>
+    <td>self</td>
+    <td>alarm</td>
+    <td>critical</td>
+    <td>Baseline self-event (excluded from probable causes)</td>
+  </tr>
+  <tr style="color: #999;">
+    <td>0.500</td>
+    <td>chat-message</td>
+    <td>self</td>
+    <td>anomaly</td>
+    <td>critical</td>
+    <td>Baseline self-event (excluded from probable causes)</td>
+  </tr>
+  <tr style="color: #999;">
+    <td>0.500</td>
+    <td>chat-message</td>
+    <td>self</td>
+    <td>alarm</td>
+    <td>warning</td>
+    <td>Baseline self-event (excluded from probable causes)</td>
+  </tr>
+</table>
+
+<div class="callout callout-green">
+  <strong>Result: Correct Root Cause Identified</strong>
+  The engine correctly ranks the <strong>Nova Micro deployment</strong> as the #1 probable cause (0.850) despite it being logged as a routine <span class="inline-code">info</span>-severity event. The causal-event floor ensures that upstream changes that precede downstream failures are always surfaced as the strongest signal.
+</div>
+
+<h3>Enriched Graph Health Status</h3>
+
+<p>The enriched graph API overlays event data onto each node, producing a real-time health map:</p>
+
+<table>
+  <tr>
+    <th>Component</th>
+    <th>Status</th>
+    <th>Events</th>
+    <th>Description</th>
+  </tr>
+  <tr>
+    <td><strong>Nova Micro</strong></td>
+    <td><span style="color: #e94560; font-weight: 700;">CRITICAL</span></td>
+    <td>3</td>
+    <td>1 deployment + 2 alarms (warning &rarr; critical)</td>
+  </tr>
+  <tr>
+    <td><strong>chat-message</strong></td>
+    <td><span style="color: #e94560; font-weight: 700;">CRITICAL</span></td>
+    <td>3</td>
+    <td>2 alarms + 1 anomaly detection breach</td>
+  </tr>
+  <tr>
+    <td><strong>api-conversations</strong></td>
+    <td><span style="color: #f39c12; font-weight: 700;">WARNING</span></td>
+    <td>1</td>
+    <td>Cascading app-errors alarm</td>
+  </tr>
+  <tr>
+    <td><strong>WebSocket API</strong></td>
+    <td><span style="color: #f39c12; font-weight: 700;">WARNING</span></td>
+    <td>1</td>
+    <td>5xx error rate alarm (user-visible)</td>
+  </tr>
+  <tr>
+    <td><em>30 other nodes</em></td>
+    <td><span style="color: #2ecc71; font-weight: 700;">HEALTHY</span></td>
+    <td>0</td>
+    <td>No events &mdash; unaffected by this failure</td>
+  </tr>
+</table>
+
+<!-- ============================================================ -->
+<!-- SECTION 5: DASHBOARD -->
+<!-- ============================================================ -->
+<h2 class="page-break">5. Observability Dashboard</h2>
+
+<p>The three-panel D3.js dashboard at <span class="inline-code">/observability</span> provides real-time visualization:</p>
+
+<h3>Panel Layout</h3>
+
+<table>
+  <tr>
+    <th>Panel</th>
+    <th>Content</th>
+    <th>Data Source</th>
+  </tr>
+  <tr>
+    <td><strong>Left Panel</strong></td>
+    <td>Active Alarms count + scrollable event Timeline</td>
+    <td><span class="inline-code">/api/events/alarms</span> + <span class="inline-code">/api/events/timeline</span></td>
+  </tr>
+  <tr>
+    <td><strong>Center Panel</strong></td>
+    <td>Force-directed architecture graph with health status rings (green/yellow/red) and pulsing animation on critical nodes</td>
+    <td><span class="inline-code">/api/observability/enriched-graph</span></td>
+  </tr>
+  <tr>
+    <td><strong>Right Panel</strong></td>
+    <td>Root Cause Analysis &mdash; select a component to see ranked probable causes with relevance scores</td>
+    <td><span class="inline-code">/api/observability/root-cause/{component}</span></td>
+  </tr>
+</table>
+
+<h3>API Endpoints</h3>
+
+<table>
+  <tr>
+    <th>Endpoint</th>
+    <th>Method</th>
+    <th>Description</th>
+  </tr>
+  <tr>
+    <td><span class="inline-code">/api/events/timeline</span></td>
+    <td>GET</td>
+    <td>Events across all components for a time window</td>
+  </tr>
+  <tr>
+    <td><span class="inline-code">/api/events/component/{name}</span></td>
+    <td>GET</td>
+    <td>Events for a specific component</td>
+  </tr>
+  <tr>
+    <td><span class="inline-code">/api/events/alarms</span></td>
+    <td>GET</td>
+    <td>Currently active (non-resolved) alarms</td>
+  </tr>
+  <tr>
+    <td><span class="inline-code">/api/events/record</span></td>
+    <td>POST</td>
+    <td>Record a new event (deployment, change, etc.)</td>
+  </tr>
+  <tr>
+    <td><span class="inline-code">/api/observability/root-cause/{component}</span></td>
+    <td>GET</td>
+    <td>Root cause analysis for a symptomatic component</td>
+  </tr>
+  <tr>
+    <td><span class="inline-code">/api/observability/impact/{component}</span></td>
+    <td>GET</td>
+    <td>Downstream impact analysis for a changed component</td>
+  </tr>
+  <tr>
+    <td><span class="inline-code">/api/observability/enriched-graph</span></td>
+    <td>GET</td>
+    <td>Full architecture graph with health status overlays</td>
+  </tr>
+</table>
+
+<h3>CLI Tool</h3>
+
+<pre><code><span class="cmt"># Inject fault scenario (8 cascading events)</span>
+python -m src.simulate_fault inject
+
+<span class="cmt"># Show current events in DynamoDB</span>
+python -m src.simulate_fault status
+
+<span class="cmt"># Clear all simulated events</span>
+python -m src.simulate_fault clear</code></pre>
+
+<!-- ============================================================ -->
+<!-- FOOTER -->
+<!-- ============================================================ -->
+<div class="footer">
+  SRE Observability Platform &mdash; Personal Assistant &mdash; Generated February 2026
+</div>
+
+</body>
+</html>

@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SRE Agent — Dependency Map Architecture</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 16mm;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    color: #1a1a2e;
+    line-height: 1.6;
+    background: #fff;
+    padding: 36px 40px;
+    max-width: 920px;
+    margin: 0 auto;
+  }
+
+  /* ---- Cover ---- */
+  .cover {
+    text-align: center;
+    padding: 44px 0 36px;
+    border-bottom: 3px solid #0f3460;
+    margin-bottom: 36px;
+  }
+  .cover h1 { font-size: 28px; color: #0f3460; margin-bottom: 6px; letter-spacing: -0.5px; }
+  .cover .subtitle { font-size: 17px; color: #16213e; font-weight: 300; margin-bottom: 18px; }
+  .cover .meta { font-size: 12.5px; color: #777; }
+  .cover .meta span { margin: 0 10px; }
+
+  /* ---- Headings ---- */
+  h2 {
+    font-size: 19px; color: #0f3460;
+    border-bottom: 2px solid #e94560;
+    padding-bottom: 5px; margin: 34px 0 14px;
+    page-break-after: avoid;
+  }
+  h3 { font-size: 15px; color: #16213e; margin: 22px 0 8px; page-break-after: avoid; }
+  h4 { font-size: 13.5px; color: #533483; margin: 14px 0 6px; }
+  p { margin: 7px 0; font-size: 13.5px; }
+  ul, ol { margin: 6px 0 6px 22px; font-size: 13.5px; }
+  li { margin: 3px 0; }
+
+  /* ---- Tables ---- */
+  table {
+    width: 100%; border-collapse: collapse;
+    margin: 10px 0 18px; font-size: 12.5px;
+    page-break-inside: avoid;
+  }
+  th { background: #0f3460; color: #fff; padding: 7px 10px; text-align: left; font-weight: 600; }
+  td { padding: 6px 10px; border-bottom: 1px solid #e0e0e0; }
+  tr:nth-child(even) td { background: #f8f9fa; }
+
+  /* ---- Code ---- */
+  pre {
+    background: #1a1a2e; color: #e0e0e0;
+    padding: 14px 18px; border-radius: 6px;
+    overflow-x: auto; font-size: 12px; line-height: 1.5;
+    margin: 8px 0 14px; page-break-inside: avoid;
+  }
+  code { font-family: 'SF Mono', 'Fira Code', Consolas, monospace; }
+  .ic {
+    background: #eef2ff; padding: 1px 5px; border-radius: 3px;
+    font-size: 12.5px; color: #533483;
+    font-family: 'SF Mono', 'Fira Code', Consolas, monospace;
+  }
+  .kw { color: #c792ea; } .str { color: #c3e88d; } .num { color: #f78c6c; }
+  .cmt { color: #676e95; font-style: italic; } .fn { color: #82aaff; } .op { color: #89ddff; }
+
+  /* ---- Callout ---- */
+  .callout {
+    border-left: 4px solid; padding: 10px 14px; margin: 14px 0;
+    border-radius: 0 6px 6px 0; font-size: 13px; page-break-inside: avoid;
+  }
+  .callout strong { display: block; margin-bottom: 3px; }
+  .cb { border-color: #0f3460; background: #eef2ff; }
+  .cr { border-color: #e94560; background: #fff5f5; }
+  .cg { border-color: #2ecc71; background: #f0fff4; }
+  .ca { border-color: #f39c12; background: #fffbeb; }
+
+  /* ---- Diagram ---- */
+  .diagram {
+    background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px;
+    padding: 18px; margin: 14px 0; text-align: center;
+    font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12.5px; line-height: 1.9;
+    page-break-inside: avoid;
+  }
+  .diagram .title { font-family: sans-serif; font-weight: 700; color: #0f3460; margin-bottom: 10px; font-size: 14px; }
+  .arrow { color: #e94560; font-weight: bold; }
+  .comp { display: inline-block; padding: 3px 10px; border-radius: 4px; margin: 2px; font-size: 12px; }
+  .c-red { background: #fce4ec; border: 1px solid #e94560; color: #c62828; }
+  .c-amb { background: #fff8e1; border: 1px solid #f39c12; color: #e65100; }
+  .c-blu { background: #e3f2fd; border: 1px solid #2196f3; color: #1565c0; }
+  .c-grn { background: #e8f5e9; border: 1px solid #4caf50; color: #2e7d32; }
+  .c-pur { background: #f3e5f5; border: 1px solid #9c27b0; color: #6a1b9a; }
+  .c-pnk { background: #fce4ec; border: 1px solid #e91e63; color: #880e4f; }
+  .c-gld { background: #fff8e1; border: 1px solid #ffc107; color: #8d6e00; }
+  .c-cyn { background: #e0f7fa; border: 1px solid #00bcd4; color: #006064; }
+
+  /* ---- Node color swatch ---- */
+  .swatch {
+    display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+    vertical-align: middle; margin-right: 6px; border: 1px solid rgba(0,0,0,.15);
+  }
+
+  /* ---- Flow steps ---- */
+  .flow { margin: 12px 0 16px 12px; border-left: 3px solid #0f3460; padding-left: 18px; }
+  .flow-step {
+    position: relative; margin-bottom: 8px; font-size: 13px;
+    page-break-inside: avoid;
+  }
+  .flow-step::before {
+    content: attr(data-step);
+    position: absolute; left: -30px; top: 1px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: #0f3460; color: #fff; font-size: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700;
+  }
+  .flow-step .step-title { font-weight: 600; color: #16213e; }
+  .flow-step .step-desc { color: #555; font-size: 12.5px; }
+
+  .page-break { page-break-before: always; }
+  .footer {
+    margin-top: 44px; padding-top: 14px; border-top: 1px solid #dee2e6;
+    font-size: 11px; color: #999; text-align: center;
+  }
+
+  /* ---- Stats grid ---- */
+  .stats {
+    display: flex; gap: 16px; margin: 14px 0; flex-wrap: wrap;
+  }
+  .stat-card {
+    flex: 1; min-width: 120px; background: #f0f4ff; border: 1px solid #c5cae9;
+    border-radius: 8px; padding: 14px 16px; text-align: center;
+    page-break-inside: avoid;
+  }
+  .stat-card .num { font-size: 28px; font-weight: 700; color: #0f3460; }
+  .stat-card .lbl { font-size: 12px; color: #666; margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- COVER -->
+<!-- ============================================================ -->
+<div class="cover">
+  <h1>SRE Agent &mdash; Dependency Map</h1>
+  <div class="subtitle">Architecture, Components &amp; Graph Construction</div>
+  <div class="meta">
+    <span>Personal Assistant &mdash; AWS Serverless</span>
+    <span>|</span>
+    <span>February 2026</span>
+    <span>|</span>
+    <span>v1.0</span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- TOC -->
+<!-- ============================================================ -->
+<h2>Table of Contents</h2>
+<ol style="font-size: 13.5px; line-height: 2.1;">
+  <li><strong>Overview</strong> &mdash; What the dependency map is and why it exists</li>
+  <li><strong>System Architecture</strong> &mdash; Data sources, services, and tech stack</li>
+  <li><strong>Graph Data Model</strong> &mdash; Node types, relationship types, properties</li>
+  <li><strong>AWS Components Mapped</strong> &mdash; Real infrastructure to graph nodes</li>
+  <li><strong>Graph Construction</strong> &mdash; How the graph is built and loaded</li>
+  <li><strong>Data Flows &amp; Workflows</strong> &mdash; The four major application workflows</li>
+  <li><strong>Query Engine</strong> &mdash; Pre-built Cypher queries and categories</li>
+  <li><strong>API Layer</strong> &mdash; REST endpoints for graph exploration</li>
+  <li><strong>UI Visualization</strong> &mdash; D3.js force-directed graph details</li>
+  <li><strong>Observability Integration</strong> &mdash; How events enrich the graph</li>
+</ol>
+
+<!-- ============================================================ -->
+<!-- 1. OVERVIEW -->
+<!-- ============================================================ -->
+<h2>1. Overview</h2>
+
+<p>The SRE Agent Dependency Map is a <strong>Neo4j-based architecture graph</strong> that models every component of the Personal Assistant AWS serverless application &mdash; from the user's browser to the AI models, databases, queues, and CDN &mdash; as an interconnected graph of nodes and edges.</p>
+
+<div class="stats">
+  <div class="stat-card">
+    <div class="num">34</div>
+    <div class="lbl">Nodes</div>
+  </div>
+  <div class="stat-card">
+    <div class="num">71</div>
+    <div class="lbl">Relationships</div>
+  </div>
+  <div class="stat-card">
+    <div class="num">15</div>
+    <div class="lbl">Node Types</div>
+  </div>
+  <div class="stat-card">
+    <div class="num">20+</div>
+    <div class="lbl">Relationship Types</div>
+  </div>
+  <div class="stat-card">
+    <div class="num">35</div>
+    <div class="lbl">Pre-built Queries</div>
+  </div>
+</div>
+
+<div class="callout cb">
+  <strong>Purpose</strong>
+  Traditional monitoring tells you <em>what</em> is broken. The dependency map tells you <em>what depends on what</em>, enabling the correlation engine to trace from a user-visible symptom back to its upstream root cause by walking the graph.
+</div>
+
+<!-- ============================================================ -->
+<!-- 2. SYSTEM ARCHITECTURE -->
+<!-- ============================================================ -->
+<h2>2. System Architecture</h2>
+
+<div class="diagram">
+  <div class="title">SRE Agent Architecture</div>
+  <table style="text-align: center; border: none; background: transparent; width: 100%;">
+    <tr style="background: transparent;">
+      <td style="border: none; padding: 8px;">
+        <div class="comp c-grn" style="padding: 8px 14px;">Browser UI</div>
+        <div style="font-family: sans-serif; font-size: 11px; color: #666; margin-top: 4px;">
+          D3.js Force Graph<br>
+          Interactive Exploration
+        </div>
+      </td>
+      <td style="border: none; padding: 8px;"><span class="arrow" style="font-size: 20px;">&harr;</span></td>
+      <td style="border: none; padding: 8px;">
+        <div class="comp c-pur" style="padding: 8px 14px;">FastAPI Server</div>
+        <div style="font-family: sans-serif; font-size: 11px; color: #666; margin-top: 4px;">
+          REST API<br>
+          Port 8050
+        </div>
+      </td>
+      <td style="border: none; padding: 8px;"><span class="arrow" style="font-size: 20px;">&harr;</span></td>
+      <td style="border: none; padding: 8px;">
+        <div class="comp c-blu" style="padding: 8px 14px;">Neo4j Aura</div>
+        <div style="font-family: sans-serif; font-size: 11px; color: #666; margin-top: 4px;">
+          Graph Database<br>
+          Architecture Topology
+        </div>
+      </td>
+    </tr>
+    <tr style="background: transparent;">
+      <td colspan="3" style="border: none;"></td>
+      <td style="border: none; padding: 4px;"><span class="arrow" style="font-size: 20px;">&harr;</span></td>
+      <td style="border: none; padding: 8px;">
+        <div class="comp c-amb" style="padding: 8px 14px;">DynamoDB</div>
+        <div style="font-family: sans-serif; font-size: 11px; color: #666; margin-top: 4px;">
+          Events Table<br>
+          Alarms &amp; Deployments
+        </div>
+      </td>
+    </tr>
+  </table>
+</div>
+
+<h3>Tech Stack</h3>
+<table>
+  <tr><th>Component</th><th>Technology</th><th>Role</th></tr>
+  <tr><td>Graph Database</td><td>Neo4j Aura (managed)</td><td>Stores architecture topology &mdash; nodes, edges, properties</td></tr>
+  <tr><td>Event Store</td><td>DynamoDB</td><td>Stores temporal events &mdash; alarms, deployments, config changes</td></tr>
+  <tr><td>Backend API</td><td>FastAPI (Python)</td><td>REST API for graph queries, event CRUD, root cause analysis</td></tr>
+  <tr><td>Graph Driver</td><td>Neo4j Python Driver</td><td>Bolt protocol connection with session pooling</td></tr>
+  <tr><td>Frontend</td><td>D3.js v7 + Vanilla JS</td><td>Force-directed graph visualization with interactive exploration</td></tr>
+  <tr><td>Architecture Def.</td><td>Cypher script (743 lines)</td><td>Declarative graph definition &mdash; all nodes and edges</td></tr>
+  <tr><td>CLI</td><td>Python (click)</td><td>Load graph, run queries, launch server</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<!-- 3. GRAPH DATA MODEL -->
+<!-- ============================================================ -->
+<h2 class="page-break">3. Graph Data Model</h2>
+
+<h3>3.1 Node Types (Labels)</h3>
+
+<p>The graph contains <strong>15 distinct node labels</strong>, each representing a category of AWS infrastructure:</p>
+
+<table>
+  <tr><th style="width: 24px;"></th><th>Label</th><th>Count</th><th>Represents</th><th>Example Nodes</th></tr>
+  <tr>
+    <td><span class="swatch" style="background: #58a6ff;"></span></td>
+    <td><strong>User</strong></td><td>1</td>
+    <td>End user accessing the system</td>
+    <td>User</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #3fb950;"></span></td>
+    <td><strong>Frontend</strong></td><td>1</td>
+    <td>Web application</td>
+    <td>Next.js App</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #f0883e;"></span></td>
+    <td><strong>CDN</strong></td><td>1</td>
+    <td>Content delivery</td>
+    <td>CloudFront</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #d29922;"></span></td>
+    <td><strong>Bucket</strong></td><td>3</td>
+    <td>S3 object storage</td>
+    <td>frontend, documents, lambda-code</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #f778ba;"></span></td>
+    <td><strong>Auth</strong></td><td>1</td>
+    <td>Authentication service</td>
+    <td>Cognito User Pool</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #bc8cff;"></span></td>
+    <td><strong>API</strong></td><td>2</td>
+    <td>API Gateway endpoints</td>
+    <td>WebSocket API, REST API</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #39d353;"></span></td>
+    <td><strong>Lambda</strong></td><td>10</td>
+    <td>Serverless compute</td>
+    <td>chat-message, api-tasks, kb-sync</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #8b949e;"></span></td>
+    <td><strong>Layer</strong></td><td>1</td>
+    <td>Shared Lambda layer</td>
+    <td>common-layer</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #79c0ff;"></span></td>
+    <td><strong>Table</strong></td><td>5</td>
+    <td>DynamoDB tables</td>
+    <td>conversations, messages, tasks</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #ff7b72;"></span></td>
+    <td><strong>Model</strong></td><td>3</td>
+    <td>AI/ML models</td>
+    <td>Nova Micro, Nova Lite, Titan Embed</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #ffa657;"></span></td>
+    <td><strong>KnowledgeBase</strong></td><td>1</td>
+    <td>RAG vector store</td>
+    <td>Bedrock Knowledge Base</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #d2a8ff;"></span></td>
+    <td><strong>Queue</strong></td><td>2</td>
+    <td>Message queues</td>
+    <td>doc-processing, DLQ</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #a5d6ff;"></span></td>
+    <td><strong>Scheduler</strong></td><td>1</td>
+    <td>Scheduled tasks</td>
+    <td>EventBridge Scheduler</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #7ee787;"></span></td>
+    <td><strong>Email</strong></td><td>1</td>
+    <td>Email service</td>
+    <td>SES</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #c9d1d9;"></span></td>
+    <td><strong>Logging</strong></td><td>1</td>
+    <td>Log aggregation</td>
+    <td>CloudWatch Logs</td>
+  </tr>
+</table>
+
+<h3>3.2 Node Properties</h3>
+
+<p>Every node has a <span class="ic">name</span> and <span class="ic">description</span>. Additional properties vary by type:</p>
+
+<table>
+  <tr><th>Node Type</th><th>Key Properties</th></tr>
+  <tr>
+    <td>Lambda</td>
+    <td><span class="ic">functionName</span>, <span class="ic">handler</span>, <span class="ic">runtime</span>, <span class="ic">timeout</span>, <span class="ic">memoryMB</span>, <span class="ic">role</span></td>
+  </tr>
+  <tr>
+    <td>Table</td>
+    <td><span class="ic">tableName</span>, <span class="ic">hashKey</span>, <span class="ic">sortKey</span>, <span class="ic">gsi</span>, <span class="ic">billingMode</span></td>
+  </tr>
+  <tr>
+    <td>API</td>
+    <td><span class="ic">service</span>, <span class="ic">protocol</span>, <span class="ic">apiId</span>, <span class="ic">url</span>, <span class="ic">authType</span></td>
+  </tr>
+  <tr>
+    <td>Model</td>
+    <td><span class="ic">modelId</span>, <span class="ic">provider</span>, <span class="ic">contextWindow</span>, <span class="ic">pricing</span>, <span class="ic">purpose</span></td>
+  </tr>
+  <tr>
+    <td>Frontend</td>
+    <td><span class="ic">framework</span>, <span class="ic">rendering</span>, <span class="ic">stateManagement</span>, <span class="ic">pages</span>, <span class="ic">authLibrary</span></td>
+  </tr>
+  <tr>
+    <td>CDN</td>
+    <td><span class="ic">distributionId</span>, <span class="ic">domain</span>, <span class="ic">cacheTTL</span>, <span class="ic">priceClass</span>, <span class="ic">originAccess</span></td>
+  </tr>
+  <tr>
+    <td>Auth</td>
+    <td><span class="ic">userPoolId</span>, <span class="ic">appClientId</span>, <span class="ic">authFlows</span></td>
+  </tr>
+  <tr>
+    <td>KnowledgeBase</td>
+    <td><span class="ic">vectorStore</span>, <span class="ic">retrieveAPI</span>, <span class="ic">topK</span></td>
+  </tr>
+</table>
+
+<h3 class="page-break">3.3 Relationship Types (Edges)</h3>
+
+<p>The graph uses <strong>20+ relationship types</strong> to model how components interact. Each edge carries metadata properties.</p>
+
+<h4>Data Access</h4>
+<table>
+  <tr><th>Relationship</th><th>Direction</th><th>Properties</th><th>Example</th></tr>
+  <tr>
+    <td><span class="ic">READS_FROM</span></td>
+    <td>Lambda &rarr; Table</td>
+    <td>operation (GetItem, Query)</td>
+    <td>chat-message READS_FROM conversations</td>
+  </tr>
+  <tr>
+    <td><span class="ic">WRITES_TO</span></td>
+    <td>Lambda &rarr; Table</td>
+    <td>operation (PutItem, UpdateItem)</td>
+    <td>chat-message WRITES_TO messages</td>
+  </tr>
+  <tr>
+    <td><span class="ic">RETRIEVES_FROM</span></td>
+    <td>Lambda &rarr; KnowledgeBase</td>
+    <td>api, topK</td>
+    <td>chat-message RETRIEVES_FROM KB</td>
+  </tr>
+  <tr>
+    <td><span class="ic">STREAMS_FROM</span></td>
+    <td>Lambda &rarr; Model</td>
+    <td>api (ConverseStream)</td>
+    <td>chat-message STREAMS_FROM Nova Micro</td>
+  </tr>
+</table>
+
+<h4>Control Flow</h4>
+<table>
+  <tr><th>Relationship</th><th>Direction</th><th>Properties</th><th>Example</th></tr>
+  <tr>
+    <td><span class="ic">ROUTES_TO</span></td>
+    <td>API &rarr; Lambda</td>
+    <td>route, method</td>
+    <td>REST API ROUTES_TO api-tasks</td>
+  </tr>
+  <tr>
+    <td><span class="ic">TRIGGERS</span></td>
+    <td>Queue &rarr; Lambda</td>
+    <td>event, batchSize</td>
+    <td>doc-processing TRIGGERS kb-sync</td>
+  </tr>
+  <tr>
+    <td><span class="ic">AUTHORIZES</span></td>
+    <td>Lambda &rarr; API</td>
+    <td>method</td>
+    <td>authorizer AUTHORIZES WebSocket API</td>
+  </tr>
+  <tr>
+    <td><span class="ic">USES_LAYER</span></td>
+    <td>Lambda &rarr; Layer</td>
+    <td>contents</td>
+    <td>chat-message USES_LAYER common-layer</td>
+  </tr>
+  <tr>
+    <td><span class="ic">USES_MODEL</span></td>
+    <td>Lambda &rarr; Model</td>
+    <td>api</td>
+    <td>task-executor USES_MODEL Nova Micro</td>
+  </tr>
+</table>
+
+<h4>Network &amp; Delivery</h4>
+<table>
+  <tr><th>Relationship</th><th>Direction</th><th>Properties</th><th>Example</th></tr>
+  <tr>
+    <td><span class="ic">ACCESSES</span></td>
+    <td>User &rarr; CDN/API</td>
+    <td>protocol</td>
+    <td>User ACCESSES CloudFront</td>
+  </tr>
+  <tr>
+    <td><span class="ic">CONNECTS_VIA</span></td>
+    <td>Frontend &rarr; API</td>
+    <td>protocol (wss, https)</td>
+    <td>Next.js App CONNECTS_VIA WebSocket API</td>
+  </tr>
+  <tr>
+    <td><span class="ic">SERVES</span></td>
+    <td>CDN &rarr; Frontend</td>
+    <td>description</td>
+    <td>CloudFront SERVES Next.js App</td>
+  </tr>
+  <tr>
+    <td><span class="ic">HOSTED_IN</span></td>
+    <td>Frontend &rarr; Bucket</td>
+    <td>description</td>
+    <td>Next.js App HOSTED_IN frontend bucket</td>
+  </tr>
+</table>
+
+<h4>Operational</h4>
+<table>
+  <tr><th>Relationship</th><th>Direction</th><th>Properties</th><th>Example</th></tr>
+  <tr>
+    <td><span class="ic">LOGS_TO</span></td>
+    <td>Lambda &rarr; Logging</td>
+    <td>logGroup</td>
+    <td>chat-message LOGS_TO CloudWatch Logs</td>
+  </tr>
+  <tr>
+    <td><span class="ic">PUSHES_TO</span></td>
+    <td>Lambda &rarr; API</td>
+    <td>api (PostToConnection)</td>
+    <td>chat-message PUSHES_TO WebSocket API</td>
+  </tr>
+  <tr>
+    <td><span class="ic">SENDS_VIA</span></td>
+    <td>Lambda &rarr; Email</td>
+    <td>api (SendEmail)</td>
+    <td>task-executor SENDS_VIA SES</td>
+  </tr>
+  <tr>
+    <td><span class="ic">CREATES_SCHEDULE</span></td>
+    <td>Lambda &rarr; Scheduler</td>
+    <td>api</td>
+    <td>api-tasks CREATES_SCHEDULE EventBridge</td>
+  </tr>
+  <tr>
+    <td><span class="ic">INDEXES_INTO</span></td>
+    <td>Lambda &rarr; KnowledgeBase</td>
+    <td>api (StartIngestionJob)</td>
+    <td>kb-sync INDEXES_INTO KB</td>
+  </tr>
+  <tr>
+    <td><span class="ic">FORWARDS_TO</span></td>
+    <td>Queue &rarr; Queue</td>
+    <td>condition</td>
+    <td>doc-processing FORWARDS_TO DLQ</td>
+  </tr>
+</table>
+
+<h4>Edge Properties</h4>
+<p>Every relationship carries descriptive metadata:</p>
+<pre><code>{
+    <span class="str">"description"</span>: <span class="str">"Saves assistant response to message history"</span>,
+    <span class="str">"api"</span>:         <span class="str">"bedrock-runtime:ConverseStream"</span>,
+    <span class="str">"operation"</span>:   <span class="str">"PutItem"</span>,
+    <span class="str">"method"</span>:      <span class="str">"POST"</span>,
+    <span class="str">"condition"</span>:   <span class="str">"When maxReceiveCount exceeded"</span>,
+    <span class="str">"role"</span>:        <span class="str">"orchestrator"</span>,    <span class="cmt">// in workflow context</span>
+    <span class="str">"step"</span>:        <span class="num">5</span>                   <span class="cmt">// workflow step order</span>
+}</code></pre>
+
+<!-- ============================================================ -->
+<!-- 4. AWS COMPONENTS MAPPED -->
+<!-- ============================================================ -->
+<h2 class="page-break">4. AWS Components Mapped</h2>
+
+<p>The graph models the complete <strong>Personal Assistant</strong> infrastructure deployed via Terraform:</p>
+
+<h3>4.1 Compute (10 Lambda Functions)</h3>
+<table>
+  <tr><th>Function</th><th>Runtime</th><th>Timeout</th><th>Memory</th><th>Purpose</th></tr>
+  <tr><td><span class="ic">authorizer</span></td><td>Python 3.12</td><td>10s</td><td>128 MB</td><td>JWT token validation for WebSocket</td></tr>
+  <tr><td><span class="ic">chat-connect</span></td><td>Python 3.12</td><td>10s</td><td>128 MB</td><td>Register WebSocket connection in DynamoDB</td></tr>
+  <tr><td><span class="ic">chat-disconnect</span></td><td>Python 3.12</td><td>10s</td><td>128 MB</td><td>Clean up connection record on disconnect</td></tr>
+  <tr><td><span class="ic">chat-message</span></td><td>Python 3.12</td><td>120s</td><td>256 MB</td><td>Core chat orchestrator &mdash; Bedrock ConverseStream</td></tr>
+  <tr><td><span class="ic">api-conversations</span></td><td>Python 3.12</td><td>29s</td><td>128 MB</td><td>REST CRUD for conversation management</td></tr>
+  <tr><td><span class="ic">api-tasks</span></td><td>Python 3.12</td><td>29s</td><td>128 MB</td><td>REST CRUD for task management + scheduling</td></tr>
+  <tr><td><span class="ic">api-documents</span></td><td>Python 3.12</td><td>29s</td><td>128 MB</td><td>Document upload presigned URLs + metadata</td></tr>
+  <tr><td><span class="ic">api-users</span></td><td>Python 3.12</td><td>29s</td><td>128 MB</td><td>User profile and preferences</td></tr>
+  <tr><td><span class="ic">task-executor</span></td><td>Python 3.12</td><td>60s</td><td>256 MB</td><td>EventBridge-triggered task execution + email</td></tr>
+  <tr><td><span class="ic">kb-sync</span></td><td>Python 3.12</td><td>120s</td><td>256 MB</td><td>SQS-triggered KB ingestion for RAG</td></tr>
+</table>
+
+<h3>4.2 Storage</h3>
+<table>
+  <tr><th>Resource</th><th>Type</th><th>Keys</th><th>Purpose</th></tr>
+  <tr><td><span class="ic">conversations</span></td><td>DynamoDB</td><td>userId / conversationId</td><td>Chat sessions with title, model selection</td></tr>
+  <tr><td><span class="ic">messages</span></td><td>DynamoDB</td><td>conversationId / timestamp</td><td>Chat message history (user + assistant)</td></tr>
+  <tr><td><span class="ic">tasks</span></td><td>DynamoDB</td><td>userId / taskId</td><td>Task items with scheduling metadata</td></tr>
+  <tr><td><span class="ic">connections</span></td><td>DynamoDB</td><td>connectionId</td><td>Active WebSocket connections</td></tr>
+  <tr><td><span class="ic">documents</span></td><td>DynamoDB</td><td>userId / documentId</td><td>Uploaded document metadata</td></tr>
+  <tr><td>Frontend bucket</td><td>S3</td><td>&mdash;</td><td>Next.js static export (HTML, JS, CSS)</td></tr>
+  <tr><td>Documents bucket</td><td>S3</td><td>&mdash;</td><td>User-uploaded files for RAG</td></tr>
+  <tr><td>Lambda code bucket</td><td>S3</td><td>&mdash;</td><td>Deployment artifacts (ZIP packages)</td></tr>
+</table>
+
+<h3>4.3 AI/ML &amp; Networking</h3>
+<table>
+  <tr><th>Resource</th><th>Service</th><th>Details</th></tr>
+  <tr><td><span class="ic">Nova Micro</span></td><td>Bedrock</td><td>Fast LLM for standard chat (128K context)</td></tr>
+  <tr><td><span class="ic">Nova Lite</span></td><td>Bedrock</td><td>Larger LLM for RAG-grounded responses (300K context)</td></tr>
+  <tr><td><span class="ic">Titan Embed Text V2</span></td><td>Bedrock</td><td>Text embeddings for Knowledge Base (1024 dimensions)</td></tr>
+  <tr><td><span class="ic">Bedrock Knowledge Base</span></td><td>Bedrock</td><td>Vector store for document RAG (top-K retrieval)</td></tr>
+  <tr><td><span class="ic">WebSocket API</span></td><td>API Gateway</td><td>Real-time bidirectional chat (wss://)</td></tr>
+  <tr><td><span class="ic">REST API</span></td><td>API Gateway</td><td>CRUD operations (conversations, tasks, docs, users)</td></tr>
+  <tr><td><span class="ic">CloudFront</span></td><td>CloudFront</td><td>CDN with SPA routing, OAC to S3</td></tr>
+  <tr><td><span class="ic">Cognito User Pool</span></td><td>Cognito</td><td>Email/password auth, JWT tokens</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<!-- 5. GRAPH CONSTRUCTION -->
+<!-- ============================================================ -->
+<h2 class="page-break">5. Graph Construction</h2>
+
+<h3>5.1 Architecture Definition</h3>
+
+<p>The entire architecture is defined in a single <strong>743-line Cypher script</strong> (<span class="ic">docs/architecture_graph.cypher</span>) with three sections:</p>
+
+<table>
+  <tr><th>Section</th><th>Lines</th><th>Content</th></tr>
+  <tr><td>1. Node Creation</td><td>13&ndash;410</td><td>CREATE statements for all infrastructure components with full properties</td></tr>
+  <tr><td>2. Relationship Creation</td><td>440&ndash;586</td><td>MATCH + CREATE for all edges between components</td></tr>
+  <tr><td>3. Workflow Participation</td><td>589&ndash;653</td><td>PART_OF edges linking components to workflow abstractions</td></tr>
+</table>
+
+<h4>Example: Node Creation</h4>
+<pre><code><span class="kw">CREATE</span> (lambdaChatMessage:Lambda {
+  name: <span class="str">'chat-message'</span>,
+  service: <span class="str">'AWS Lambda'</span>,
+  functionName: <span class="str">'personal-assistant-dev-chat-message'</span>,
+  handler: <span class="str">'message.handler'</span>,
+  runtime: <span class="str">'python3.12'</span>,
+  timeout: <span class="num">120</span>,
+  memoryMB: <span class="num">256</span>,
+  description: <span class="str">'Core orchestrator: receives user message via WebSocket...'</span>
+})</code></pre>
+
+<h4>Example: Relationship Creation</h4>
+<pre><code><span class="kw">MATCH</span> (cm:Lambda {name: <span class="str">'chat-message'</span>}), (tblMsg:Table {name: <span class="str">'messages'</span>})
+<span class="kw">CREATE</span> (cm)-[:<span class="fn">WRITES_TO</span> {
+  operation: <span class="str">'PutItem'</span>,
+  description: <span class="str">'Saves assistant response to message history'</span>
+}]->(tblMsg)</code></pre>
+
+<h3>5.2 Graph Loader</h3>
+
+<p>The <span class="ic">GraphLoader</span> class (<span class="ic">src/graph/loader.py</span>) handles importing Cypher files into Neo4j:</p>
+
+<ol>
+  <li><strong>Parse</strong> &mdash; Splits the Cypher file into executable statements, grouping <span class="ic">MATCH...CREATE</span> blocks together</li>
+  <li><strong>Clear</strong> &mdash; Optionally wipes existing graph: <span class="ic">MATCH (n) DETACH DELETE n</span></li>
+  <li><strong>Execute</strong> &mdash; Runs each statement with a progress bar, collecting success/error stats</li>
+  <li><strong>Verify</strong> &mdash; Post-load verification counts nodes and relationships by type</li>
+</ol>
+
+<h4>CLI Commands</h4>
+<pre><code><span class="cmt"># Load architecture into Neo4j (clears existing graph first)</span>
+sre-agent load docs/architecture_graph.cypher
+
+<span class="cmt"># Verify the loaded graph</span>
+sre-agent verify
+
+<span class="cmt"># Launch the web UI</span>
+sre-agent ui --port <span class="num">8050</span></code></pre>
+
+<h3>5.3 Neo4j Connection</h3>
+
+<p>The <span class="ic">Neo4jConnection</span> class manages connectivity to Neo4j Aura:</p>
+
+<pre><code><span class="kw">class</span> <span class="fn">Neo4jConnection</span>:
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.driver = GraphDatabase.driver(
+            os.environ[<span class="str">"NEO4J_URI"</span>],
+            auth=(os.environ[<span class="str">"NEO4J_USERNAME"</span>],
+                  os.environ[<span class="str">"NEO4J_PASSWORD"</span>])
+        )
+
+    <span class="kw">def</span> <span class="fn">run_query</span>(self, cypher, params=<span class="kw">None</span>):
+        <span class="cmt"># Read transaction &mdash; returns list[dict]</span>
+
+    <span class="kw">def</span> <span class="fn">run_write</span>(self, cypher, params=<span class="kw">None</span>):
+        <span class="cmt"># Write transaction &mdash; returns summary</span></code></pre>
+
+<!-- ============================================================ -->
+<!-- 6. DATA FLOWS -->
+<!-- ============================================================ -->
+<h2 class="page-break">6. Data Flows &amp; Workflows</h2>
+
+<p>The graph includes <strong>4 major workflow abstractions</strong> that model end-to-end data flows through the architecture. Each component participates via <span class="ic">PART_OF</span> edges with a <span class="ic">step</span> order and <span class="ic">role</span>.</p>
+
+<h3>6.1 Chat Flow (10 Steps)</h3>
+<div class="flow">
+  <div class="flow-step" data-step="1"><span class="step-title">User sends message</span><br><span class="step-desc">Browser establishes WebSocket connection via CloudFront &rarr; API Gateway</span></div>
+  <div class="flow-step" data-step="2"><span class="step-title">Cognito authorization</span><br><span class="step-desc">JWT token validated by authorizer Lambda</span></div>
+  <div class="flow-step" data-step="3"><span class="step-title">WebSocket API routes</span><br><span class="step-desc">$default route dispatches to chat-message Lambda</span></div>
+  <div class="flow-step" data-step="4"><span class="step-title">Connection lookup</span><br><span class="step-desc">chat-message reads connectionId from DynamoDB connections table</span></div>
+  <div class="flow-step" data-step="5"><span class="step-title">Conversation context</span><br><span class="step-desc">Loads conversation history from messages table</span></div>
+  <div class="flow-step" data-step="6"><span class="step-title">Bedrock ConverseStream</span><br><span class="step-desc">Streams response from Nova Micro (128K context, 4K output)</span></div>
+  <div class="flow-step" data-step="7"><span class="step-title">Real-time streaming</span><br><span class="step-desc">Chunks pushed back via WebSocket PostToConnection API</span></div>
+  <div class="flow-step" data-step="8"><span class="step-title">Persist messages</span><br><span class="step-desc">Both user and assistant messages saved to DynamoDB</span></div>
+</div>
+
+<h3>6.2 RAG Flow</h3>
+<p>Extends the Chat Flow with Knowledge Base retrieval before the Bedrock call:</p>
+<div class="flow">
+  <div class="flow-step" data-step="1"><span class="step-title">Same as Chat Flow steps 1&ndash;5</span></div>
+  <div class="flow-step" data-step="2"><span class="step-title">KB Retrieve API</span><br><span class="step-desc">Queries Bedrock Knowledge Base for top-K relevant document chunks</span></div>
+  <div class="flow-step" data-step="3"><span class="step-title">Context injection</span><br><span class="step-desc">Retrieved chunks injected into system prompt as grounding context</span></div>
+  <div class="flow-step" data-step="4"><span class="step-title">Nova Lite ConverseStream</span><br><span class="step-desc">Uses larger model (300K context) for grounded response with citations</span></div>
+</div>
+
+<h3>6.3 Document Upload Flow (9 Steps)</h3>
+<div class="flow">
+  <div class="flow-step" data-step="1"><span class="step-title">User uploads file</span><br><span class="step-desc">Browser calls REST API for presigned S3 URL</span></div>
+  <div class="flow-step" data-step="2"><span class="step-title">api-documents Lambda</span><br><span class="step-desc">Generates presigned PUT URL, saves metadata to DynamoDB</span></div>
+  <div class="flow-step" data-step="3"><span class="step-title">Direct S3 upload</span><br><span class="step-desc">Browser uploads file directly to S3 documents bucket</span></div>
+  <div class="flow-step" data-step="4"><span class="step-title">S3 event notification</span><br><span class="step-desc">ObjectCreated event triggers SQS message</span></div>
+  <div class="flow-step" data-step="5"><span class="step-title">SQS &rarr; kb-sync Lambda</span><br><span class="step-desc">Queue triggers Lambda for async processing</span></div>
+  <div class="flow-step" data-step="6"><span class="step-title">Bedrock ingestion</span><br><span class="step-desc">kb-sync calls StartIngestionJob to parse, chunk, embed, and index</span></div>
+</div>
+
+<h3>6.4 Task Scheduling Flow (8 Steps)</h3>
+<div class="flow">
+  <div class="flow-step" data-step="1"><span class="step-title">User creates task</span><br><span class="step-desc">REST API call with due date and reminder settings</span></div>
+  <div class="flow-step" data-step="2"><span class="step-title">api-tasks Lambda</span><br><span class="step-desc">Saves task to DynamoDB, creates EventBridge schedule</span></div>
+  <div class="flow-step" data-step="3"><span class="step-title">EventBridge triggers</span><br><span class="step-desc">At scheduled time, invokes task-executor Lambda</span></div>
+  <div class="flow-step" data-step="4"><span class="step-title">Task execution</span><br><span class="step-desc">Optional Bedrock content generation + SES email notification</span></div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 7. QUERY ENGINE -->
+<!-- ============================================================ -->
+<h2 class="page-break">7. Query Engine</h2>
+
+<p>The query engine provides <strong>35 pre-built Cypher queries</strong> organized into 8 categories, accessible via API or CLI.</p>
+
+<h3>7.1 Query Categories</h3>
+
+<table>
+  <tr><th>Category</th><th>Queries</th><th>Purpose</th></tr>
+  <tr><td><strong>discovery</strong></td><td>3</td><td>Overview, list all nodes, list workflows</td></tr>
+  <tr><td><strong>dependencies</strong></td><td>4</td><td>Outgoing deps, reverse deps, all relationships, hop distance</td></tr>
+  <tr><td><strong>lambda</strong></td><td>3</td><td>List functions, Lambda deps, inferred IAM actions</td></tr>
+  <tr><td><strong>data</strong></td><td>3</td><td>Table writers, readers, full access map</td></tr>
+  <tr><td><strong>events</strong></td><td>2</td><td>Async trigger chains, what triggers a component</td></tr>
+  <tr><td><strong>workflow</strong></td><td>3</td><td>Workflow components (ordered), chat trace, orphans</td></tr>
+  <tr><td><strong>observability</strong></td><td>5</td><td>Impact path, root cause path, dependency chain, blast radius</td></tr>
+  <tr><td><strong>security / config</strong></td><td>3+</td><td>Auth flow, models in use, table schemas</td></tr>
+</table>
+
+<h3>7.2 Key Cypher Patterns</h3>
+
+<h4>Dependency Discovery</h4>
+<pre><code><span class="cmt">-- What does chat-message depend on?</span>
+<span class="kw">MATCH</span> (n {name: <span class="str">$name</span>})-[r]->(target)
+<span class="kw">WHERE NOT</span> target:Workflow
+<span class="kw">RETURN</span> type(r) <span class="kw">AS</span> relationship, target.name <span class="kw">AS</span> dependency</code></pre>
+
+<h4>Multi-Hop Impact Path</h4>
+<pre><code><span class="cmt">-- What is affected if Nova Micro fails?</span>
+<span class="kw">MATCH</span> path = (downstream)-[*<span class="num">1</span>..<span class="num">3</span>]->(n {name: <span class="str">$name</span>})
+<span class="kw">WHERE NOT</span> downstream:Workflow
+<span class="kw">RETURN DISTINCT</span> downstream.name, length(path) <span class="kw">AS</span> depth
+<span class="kw">ORDER BY</span> depth</code></pre>
+
+<h4>Workflow Trace</h4>
+<pre><code><span class="cmt">-- Ordered components in Chat Flow</span>
+<span class="kw">MATCH</span> (c)-[r:<span class="fn">PART_OF</span>]->(wf:Workflow {name: <span class="str">$name</span>})
+<span class="kw">RETURN</span> c.name, r.step, r.role, r.description
+<span class="kw">ORDER BY</span> r.step</code></pre>
+
+<h4>Blast Radius</h4>
+<pre><code><span class="cmt">-- How many components affected by a failure?</span>
+<span class="kw">MATCH</span> (downstream)-[*<span class="num">1</span>..<span class="num">5</span>]->(n {name: <span class="str">$name</span>})
+<span class="kw">WHERE NOT</span> downstream:Workflow
+<span class="kw">RETURN</span> count(<span class="kw">DISTINCT</span> downstream) <span class="kw">AS</span> blast_radius</code></pre>
+
+<!-- ============================================================ -->
+<!-- 8. API LAYER -->
+<!-- ============================================================ -->
+<h2 class="page-break">8. API Layer</h2>
+
+<p>The FastAPI server (<span class="ic">src/server.py</span>) exposes <strong>18 REST endpoints</strong> on port 8050:</p>
+
+<h3>8.1 Graph Exploration Endpoints</h3>
+<table>
+  <tr><th>Endpoint</th><th>Method</th><th>Returns</th></tr>
+  <tr><td><span class="ic">/api/graph/full</span></td><td>GET</td><td>Complete graph: <span class="ic">{nodes, edges}</span></td></tr>
+  <tr><td><span class="ic">/api/graph/component/{name}</span></td><td>GET</td><td>Subgraph focused on one component (1&ndash;3 hops)</td></tr>
+  <tr><td><span class="ic">/api/graph/workflow/{name}</span></td><td>GET</td><td>Workflow subgraph with ordered steps</td></tr>
+  <tr><td><span class="ic">/api/components</span></td><td>GET</td><td>All component names for search/dropdown</td></tr>
+  <tr><td><span class="ic">/api/workflows</span></td><td>GET</td><td>All workflow names</td></tr>
+  <tr><td><span class="ic">/api/stats</span></td><td>GET</td><td>Node/edge counts by type</td></tr>
+  <tr><td><span class="ic">/api/categories</span></td><td>GET</td><td>Query category listing</td></tr>
+  <tr><td><span class="ic">/api/queries</span></td><td>GET</td><td>All pre-built queries with metadata</td></tr>
+  <tr><td><span class="ic">/api/query/{name}</span></td><td>GET</td><td>Execute a named query with optional params</td></tr>
+</table>
+
+<h3>8.2 Events &amp; Observability Endpoints</h3>
+<table>
+  <tr><th>Endpoint</th><th>Method</th><th>Returns</th></tr>
+  <tr><td><span class="ic">/api/events/timeline</span></td><td>GET</td><td>Events across all components (time window, severity filter)</td></tr>
+  <tr><td><span class="ic">/api/events/component/{name}</span></td><td>GET</td><td>Events for a specific component</td></tr>
+  <tr><td><span class="ic">/api/events/alarms</span></td><td>GET</td><td>Currently active alarms (ALARM state)</td></tr>
+  <tr><td><span class="ic">/api/events/record</span></td><td>POST</td><td>Record new event (deployment, change, etc.)</td></tr>
+  <tr><td><span class="ic">/api/observability/root-cause/{name}</span></td><td>GET</td><td>Root cause analysis &mdash; ranked probable causes</td></tr>
+  <tr><td><span class="ic">/api/observability/impact/{name}</span></td><td>GET</td><td>Downstream impact analysis</td></tr>
+  <tr><td><span class="ic">/api/observability/enriched-graph</span></td><td>GET</td><td>Graph with health status overlays per node</td></tr>
+</table>
+
+<h3>8.3 UI Routes</h3>
+<table>
+  <tr><th>Route</th><th>Page</th></tr>
+  <tr><td><span class="ic">/</span></td><td>Architecture Visualizer &mdash; interactive D3.js graph explorer</td></tr>
+  <tr><td><span class="ic">/observability</span></td><td>Observability Dashboard &mdash; alarms, timeline, root cause analysis</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<!-- 9. UI VISUALIZATION -->
+<!-- ============================================================ -->
+<h2>9. UI Visualization</h2>
+
+<p>The main UI (<span class="ic">src/ui/index.html</span>) is a <strong>D3.js v7 force-directed graph</strong> with interactive exploration.</p>
+
+<h3>9.1 Layout</h3>
+<div class="diagram">
+  <div class="title">UI Panel Layout</div>
+  <table style="border: 2px solid #0f3460; border-radius: 6px; width: 100%; background: #fff;">
+    <tr style="background: transparent;">
+      <td style="border: none; border-right: 2px solid #dee2e6; width: 18%; padding: 14px; vertical-align: top; text-align: left; font-family: sans-serif; font-size: 12px;">
+        <strong style="color: #0f3460;">Sidebar</strong><br><br>
+        Components<br>grouped by type<br><br>
+        Search filter<br><br>
+        Click to focus
+      </td>
+      <td style="border: none; width: 60%; padding: 14px; vertical-align: top; text-align: center; font-family: sans-serif; font-size: 12px;">
+        <strong style="color: #0f3460;">Canvas</strong><br><br>
+        D3.js Force-Directed Graph<br>
+        Zoom / Pan / Drag<br><br>
+        <span style="font-size: 11px; color: #888;">Node colors by type &bull; Directed edges with arrows<br>Legend (bottom-left) &bull; Zoom controls (bottom-right)</span>
+      </td>
+      <td style="border: none; border-left: 2px solid #dee2e6; width: 22%; padding: 14px; vertical-align: top; text-align: left; font-family: sans-serif; font-size: 12px;">
+        <strong style="color: #0f3460;">Info Panel</strong><br><br>
+        Selected node<br>properties<br><br>
+        Upstream deps<br>
+        Downstream deps<br><br>
+        Click dep to navigate
+      </td>
+    </tr>
+  </table>
+</div>
+
+<h3>9.2 Force Simulation Parameters</h3>
+<table>
+  <tr><th>Force</th><th>Value</th><th>Effect</th></tr>
+  <tr><td>Link distance</td><td>120 px</td><td>Spacing between connected nodes</td></tr>
+  <tr><td>Charge strength</td><td>&minus;400</td><td>Repulsion between all nodes</td></tr>
+  <tr><td>Center force</td><td>width/2, height/2</td><td>Pulls graph toward viewport center</td></tr>
+  <tr><td>Collision radius</td><td>Node size + 20 px</td><td>Prevents node overlap</td></tr>
+</table>
+
+<h3>9.3 Interactions</h3>
+<table>
+  <tr><th>Action</th><th>Behavior</th></tr>
+  <tr><td>Click node</td><td>Highlights node + neighbors, dims others, opens info panel</td></tr>
+  <tr><td>Drag node</td><td>Moves node, simulation re-stabilizes</td></tr>
+  <tr><td>Scroll wheel</td><td>Zoom in/out</td></tr>
+  <tr><td>Click + drag canvas</td><td>Pan the viewport</td></tr>
+  <tr><td>Search input</td><td>Filters sidebar list, dims non-matching nodes on canvas</td></tr>
+  <tr><td>Direction buttons</td><td>Upstream / Downstream / Both &mdash; filters to relevant subgraph</td></tr>
+  <tr><td>View selector</td><td>Full Architecture vs. Workflow view</td></tr>
+  <tr><td>Click dep in info panel</td><td>Navigates to and focuses on that dependency</td></tr>
+  <tr><td>Reset button</td><td>Restores full graph view, clears selection</td></tr>
+</table>
+
+<h3>9.4 Node Color Palette</h3>
+<table>
+  <tr><th></th><th>Type</th><th>Color</th><th></th><th>Type</th><th>Color</th></tr>
+  <tr>
+    <td><span class="swatch" style="background: #58a6ff;"></span></td><td>User</td><td>#58a6ff</td>
+    <td><span class="swatch" style="background: #ff7b72;"></span></td><td>Model</td><td>#ff7b72</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #3fb950;"></span></td><td>Frontend</td><td>#3fb950</td>
+    <td><span class="swatch" style="background: #ffa657;"></span></td><td>KnowledgeBase</td><td>#ffa657</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #f0883e;"></span></td><td>CDN</td><td>#f0883e</td>
+    <td><span class="swatch" style="background: #d2a8ff;"></span></td><td>Queue</td><td>#d2a8ff</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #bc8cff;"></span></td><td>API</td><td>#bc8cff</td>
+    <td><span class="swatch" style="background: #d29922;"></span></td><td>Bucket</td><td>#d29922</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #39d353;"></span></td><td>Lambda</td><td>#39d353</td>
+    <td><span class="swatch" style="background: #f778ba;"></span></td><td>Auth</td><td>#f778ba</td>
+  </tr>
+  <tr>
+    <td><span class="swatch" style="background: #79c0ff;"></span></td><td>Table</td><td>#79c0ff</td>
+    <td><span class="swatch" style="background: #c9d1d9;"></span></td><td>Logging</td><td>#c9d1d9</td>
+  </tr>
+</table>
+
+<!-- ============================================================ -->
+<!-- 10. OBSERVABILITY INTEGRATION -->
+<!-- ============================================================ -->
+<h2 class="page-break">10. Observability Integration</h2>
+
+<p>The dependency map becomes a <strong>live operational view</strong> when enriched with event data from DynamoDB. The observability dashboard at <span class="ic">/observability</span> overlays real-time health status onto the architecture graph.</p>
+
+<h3>10.1 Enrichment Process</h3>
+
+<div class="diagram">
+  <div class="title">Graph Enrichment Pipeline</div>
+  <div style="display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px;">
+    <span class="comp c-blu">Neo4j: 34 nodes</span>
+    <span class="arrow">&rarr;</span>
+    <span class="comp c-amb">DynamoDB: per-node event lookup</span>
+    <span class="arrow">&rarr;</span>
+    <span class="comp c-grn">Enriched node: {status, event_count}</span>
+  </div>
+</div>
+
+<p>For each node in the graph, the system queries DynamoDB for events in the last 6 hours and assigns a health status:</p>
+
+<table>
+  <tr><th>Status</th><th>Condition</th><th>Visual</th></tr>
+  <tr>
+    <td style="color: #e94560; font-weight: 700;">critical</td>
+    <td>Has a recent event with <span class="ic">severity: critical</span> and state not OK</td>
+    <td>Red pulsing ring around node</td>
+  </tr>
+  <tr>
+    <td style="color: #f39c12; font-weight: 700;">warning</td>
+    <td>Has a recent event with <span class="ic">severity: warning</span> and state not OK</td>
+    <td>Yellow ring around node</td>
+  </tr>
+  <tr>
+    <td style="color: #2ecc71; font-weight: 700;">healthy</td>
+    <td>No recent problematic events</td>
+    <td>Green ring (default)</td>
+  </tr>
+</table>
+
+<h3>10.2 Root Cause Analysis via Graph</h3>
+
+<p>The graph topology enables the correlation engine to <strong>walk upstream from a symptom</strong> to find the root cause. Without the dependency map, alerts are just isolated signals. With it, the system can answer:</p>
+
+<ul>
+  <li><strong>"What caused chat-message errors?"</strong> &rarr; Walk upstream: chat-message &rarr; Nova Micro &rarr; found deployment event</li>
+  <li><strong>"What is affected if Nova Micro fails?"</strong> &rarr; Walk downstream: Nova Micro &rarr; chat-message &rarr; WebSocket API &rarr; User</li>
+  <li><strong>"What is the blast radius?"</strong> &rarr; Count all downstream nodes within N hops</li>
+</ul>
+
+<div class="callout cg">
+  <strong>The Key Insight</strong>
+  The dependency map is the structural backbone that transforms isolated alerts into a connected narrative. The graph provides the <em>topology</em>, DynamoDB provides the <em>temporal events</em>, and the correlation engine <em>joins</em> them to rank probable causes by relevance.
+</div>
+
+<!-- ============================================================ -->
+<!-- FOOTER -->
+<!-- ============================================================ -->
+<div class="footer">
+  SRE Agent &mdash; Dependency Map Architecture &mdash; Personal Assistant &mdash; February 2026
+</div>
+
+</body>
+</html>

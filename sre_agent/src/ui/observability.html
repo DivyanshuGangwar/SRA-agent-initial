@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SRE Observability Dashboard</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #21262d;
+            --border: #30363d;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --text-muted: #6e7681;
+            --accent-blue: #58a6ff;
+            --accent-green: #3fb950;
+            --accent-yellow: #d29922;
+            --accent-red: #f85149;
+            --accent-purple: #bc8cff;
+            --accent-orange: #d18616;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ---- Top Nav ---- */
+        .top-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 16px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            height: 48px;
+        }
+        .top-nav .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            font-size: 15px;
+        }
+        .top-nav .brand span { color: var(--accent-blue); }
+        .nav-tabs {
+            display: flex;
+            gap: 2px;
+        }
+        .nav-tab {
+            padding: 6px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            color: var(--text-secondary);
+            transition: all 0.15s;
+            text-decoration: none;
+        }
+        .nav-tab:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+        .nav-tab.active { background: var(--bg-tertiary); color: var(--accent-blue); }
+        .nav-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .btn {
+            padding: 5px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .btn:hover { border-color: var(--text-secondary); }
+        .btn-primary { background: #238636; border-color: #2ea043; }
+        .btn-primary:hover { background: #2ea043; }
+        .btn-danger { background: #da3633; border-color: #f85149; }
+
+        /* ---- Main Layout ---- */
+        .main-container {
+            display: flex;
+            height: calc(100vh - 48px);
+        }
+
+        /* ---- Left Panel: Alerts + Timeline ---- */
+        .left-panel {
+            width: 380px;
+            min-width: 380px;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .panel-section {
+            border-bottom: 1px solid var(--border);
+        }
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            background: var(--bg-secondary);
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+        }
+        .panel-header .count {
+            background: var(--bg-tertiary);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+        }
+        .alarms-list {
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 4px 0;
+        }
+        .alarm-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 8px 14px;
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+        .alarm-item:hover { background: var(--bg-secondary); }
+        .alarm-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-top: 5px;
+            flex-shrink: 0;
+        }
+        .alarm-dot.critical { background: var(--accent-red); box-shadow: 0 0 6px var(--accent-red); }
+        .alarm-dot.warning { background: var(--accent-yellow); box-shadow: 0 0 6px var(--accent-yellow); }
+        .alarm-dot.info { background: var(--accent-blue); }
+        .alarm-info { flex: 1; min-width: 0; }
+        .alarm-title { font-size: 13px; font-weight: 500; }
+        .alarm-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+        /* Timeline */
+        .timeline-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 4px 0;
+        }
+        .timeline-item {
+            display: flex;
+            gap: 10px;
+            padding: 6px 14px;
+            cursor: pointer;
+            transition: background 0.1s;
+            position: relative;
+        }
+        .timeline-item:hover { background: var(--bg-secondary); }
+        .timeline-time {
+            font-size: 11px;
+            color: var(--text-muted);
+            width: 55px;
+            flex-shrink: 0;
+            text-align: right;
+            padding-top: 2px;
+        }
+        .timeline-line {
+            width: 2px;
+            background: var(--border);
+            position: relative;
+            flex-shrink: 0;
+        }
+        .timeline-line::before {
+            content: '';
+            position: absolute;
+            top: 8px;
+            left: -3px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--bg-tertiary);
+            border: 2px solid var(--border);
+        }
+        .timeline-item[data-severity="critical"] .timeline-line::before { border-color: var(--accent-red); background: var(--accent-red); }
+        .timeline-item[data-severity="warning"] .timeline-line::before { border-color: var(--accent-yellow); background: var(--accent-yellow); }
+        .timeline-item[data-severity="info"] .timeline-line::before { border-color: var(--accent-blue); }
+        .timeline-content { flex: 1; min-width: 0; }
+        .timeline-title { font-size: 12px; font-weight: 500; }
+        .timeline-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .timeline-badge {
+            display: inline-block;
+            font-size: 10px;
+            padding: 1px 6px;
+            border-radius: 10px;
+            margin-right: 6px;
+            font-weight: 500;
+        }
+        .badge-alarm { background: rgba(248, 81, 73, 0.2); color: var(--accent-red); }
+        .badge-anomaly { background: rgba(210, 153, 34, 0.2); color: var(--accent-yellow); }
+        .badge-deployment { background: rgba(63, 185, 80, 0.2); color: var(--accent-green); }
+        .badge-change { background: rgba(88, 166, 255, 0.2); color: var(--accent-blue); }
+
+        /* ---- Center: Graph ---- */
+        .graph-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        .graph-container svg { width: 100%; height: 100%; }
+        .graph-controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            gap: 4px;
+        }
+        .graph-legend {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            display: flex;
+            gap: 12px;
+            background: rgba(22, 27, 34, 0.9);
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            font-size: 11px;
+        }
+        .legend-item { display: flex; align-items: center; gap: 4px; }
+        .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+        /* ---- Right Panel: Root Cause Trace ---- */
+        .right-panel {
+            width: 340px;
+            min-width: 340px;
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .trace-header {
+            padding: 12px 14px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+        }
+        .trace-header h3 {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+        .trace-select {
+            width: 100%;
+            padding: 5px 8px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-primary);
+            font-size: 12px;
+        }
+        .trace-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px 14px;
+        }
+        .trace-section {
+            margin-bottom: 16px;
+        }
+        .trace-section-title {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+        .cause-item {
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            margin-bottom: 6px;
+            background: var(--bg-secondary);
+        }
+        .cause-item .cause-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .cause-item .cause-name { font-size: 13px; font-weight: 500; }
+        .cause-item .cause-score {
+            font-size: 11px;
+            padding: 1px 6px;
+            border-radius: 10px;
+            background: rgba(63, 185, 80, 0.2);
+            color: var(--accent-green);
+        }
+        .cause-item .cause-score.high {
+            background: rgba(248, 81, 73, 0.2);
+            color: var(--accent-red);
+        }
+        .cause-item .cause-detail {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+        .dep-chain {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 4px;
+        }
+        .dep-chain-node {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+        }
+        .dep-chain-node.symptom { border-color: var(--accent-red); color: var(--accent-red); }
+        .dep-chain-node.cause { border-color: var(--accent-green); color: var(--accent-green); }
+        .dep-chain-arrow { color: var(--text-muted); font-size: 12px; }
+
+        .no-data {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+        .no-data .icon { font-size: 32px; margin-bottom: 8px; }
+
+        /* Filter bar */
+        .filter-bar {
+            display: flex;
+            gap: 6px;
+            padding: 8px 14px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+        }
+        .filter-bar select, .filter-bar input {
+            padding: 4px 8px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-primary);
+            font-size: 12px;
+        }
+
+        /* Node labels in graph */
+        .node-label {
+            font-size: 10px;
+            fill: var(--text-secondary);
+            pointer-events: none;
+        }
+        .node-health-ring { fill: none; stroke-width: 3; }
+
+        /* Loading / error states */
+        .loading-spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .pulsing { animation: pulse 2s ease-in-out infinite; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--bg-tertiary); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--border); }
+    </style>
+</head>
+<body>
+
+<!-- Top Navigation -->
+<nav class="top-nav">
+    <div class="brand">
+        <span>&#9881;</span> SRE Agent
+    </div>
+    <div class="nav-tabs">
+        <a class="nav-tab" href="/">Architecture</a>
+        <a class="nav-tab active" href="/observability">Observability</a>
+    </div>
+    <div class="nav-actions">
+        <select id="timeWindow" class="btn" title="Time window">
+            <option value="0.5">Last 30 min</option>
+            <option value="1">Last 1 hour</option>
+            <option value="6">Last 6 hours</option>
+            <option value="24" selected>Last 24 hours</option>
+            <option value="72">Last 3 days</option>
+            <option value="168">Last 7 days</option>
+        </select>
+        <button class="btn" onclick="refreshAll()" title="Refresh">&#8635; Refresh</button>
+    </div>
+</nav>
+
+<div class="main-container">
+    <!-- Left Panel: Alerts + Timeline -->
+    <div class="left-panel">
+        <!-- Active Alarms -->
+        <div class="panel-section">
+            <div class="panel-header">
+                <span>Active Alarms</span>
+                <span class="count" id="alarmCount">0</span>
+            </div>
+            <div class="alarms-list" id="alarmsList">
+                <div class="no-data"><div class="icon">&#10003;</div>No active alarms</div>
+            </div>
+        </div>
+
+        <!-- Filter -->
+        <div class="filter-bar">
+            <select id="filterSeverity">
+                <option value="">All severities</option>
+                <option value="critical">Critical</option>
+                <option value="warning">Warning</option>
+                <option value="info">Info</option>
+            </select>
+            <select id="filterType">
+                <option value="">All types</option>
+                <option value="alarm">Alarm</option>
+                <option value="anomaly">Anomaly</option>
+                <option value="deployment">Deployment</option>
+                <option value="change">Change</option>
+            </select>
+        </div>
+
+        <!-- Timeline -->
+        <div class="panel-section" style="flex:1; display:flex; flex-direction:column;">
+            <div class="panel-header">
+                <span>Event Timeline</span>
+                <span class="count" id="timelineCount">0</span>
+            </div>
+            <div class="timeline-container" id="timelineContainer">
+                <div class="no-data"><div class="loading-spinner"></div><br>Loading events...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Center: Enriched Graph -->
+    <div class="graph-container" id="graphContainer">
+        <svg id="graphSvg"></svg>
+        <div class="graph-controls">
+            <button class="btn" onclick="zoomFit()">Fit</button>
+            <button class="btn" onclick="zoomIn()">+</button>
+            <button class="btn" onclick="zoomOut()">&minus;</button>
+        </div>
+        <div class="graph-legend">
+            <div class="legend-item"><div class="legend-dot" style="background:var(--accent-green)"></div> Healthy</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--accent-yellow)"></div> Warning</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--accent-red)"></div> Critical</div>
+        </div>
+    </div>
+
+    <!-- Right Panel: Root Cause Trace -->
+    <div class="right-panel">
+        <div class="trace-header">
+            <h3>Root Cause Analysis</h3>
+            <select id="traceSelect" class="trace-select" onchange="runTrace(this.value)">
+                <option value="">Select component to trace...</option>
+            </select>
+        </div>
+        <div class="trace-body" id="traceBody">
+            <div class="no-data">
+                <div class="icon">&#128269;</div>
+                Select a component above or click an alarming node in the graph to trace root cause
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ============================================================
+// State
+// ============================================================
+let graphData = null;
+let simulation = null;
+let svgG = null;
+let zoomBehavior = null;
+
+const NODE_COLORS = {
+    User: '#58a6ff', API: '#bc8cff', Lambda: '#d2a8ff',
+    Table: '#3fb950', Bucket: '#f0883e', Queue: '#d29922',
+    Model: '#f778ba', Identity: '#79c0ff', Layer: '#8b949e',
+    Logging: '#6e7681', Distribution: '#e3b341', Config: '#a5d6ff',
+    Workflow: '#484f58', EventBus: '#d18616', Secret: '#f85149',
+    Alarm: '#f85149',
+};
+
+const STATUS_COLORS = {
+    healthy: '#3fb950',
+    warning: '#d29922',
+    critical: '#f85149',
+};
+
+// ============================================================
+// Initialize
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+    loadComponents();
+    refreshAll();
+    // Filter change handlers
+    document.getElementById('filterSeverity').addEventListener('change', loadTimeline);
+    document.getElementById('filterType').addEventListener('change', loadTimeline);
+    document.getElementById('timeWindow').addEventListener('change', refreshAll);
+});
+
+function refreshAll() {
+    loadAlarms();
+    loadTimeline();
+    loadEnrichedGraph();
+}
+
+// ============================================================
+// Load Components for Trace Select
+// ============================================================
+async function loadComponents() {
+    try {
+        const res = await fetch('/api/components');
+        const components = await res.json();
+        const select = document.getElementById('traceSelect');
+        components.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.name;
+            opt.textContent = `${c.name} (${c.type})`;
+            select.appendChild(opt);
+        });
+    } catch (e) {
+        console.error('Failed to load components:', e);
+    }
+}
+
+// ============================================================
+// Active Alarms
+// ============================================================
+async function loadAlarms() {
+    try {
+        const res = await fetch('/api/events/alarms');
+        const data = await res.json();
+        const container = document.getElementById('alarmsList');
+        document.getElementById('alarmCount').textContent = data.count;
+
+        if (data.count === 0) {
+            container.innerHTML = '<div class="no-data"><div class="icon">&#10003;</div>No active alarms</div>';
+            return;
+        }
+
+        container.innerHTML = data.alarms.map(a => `
+            <div class="alarm-item" onclick="selectComponent('${a.component}')">
+                <div class="alarm-dot ${a.severity}"></div>
+                <div class="alarm-info">
+                    <div class="alarm-title">${escHtml(a.title)}</div>
+                    <div class="alarm-meta">${a.component} &middot; ${formatTime(a.timestamp)}</div>
+                </div>
+            </div>
+        `).join('');
+    } catch (e) {
+        console.error('Failed to load alarms:', e);
+        document.getElementById('alarmsList').innerHTML =
+            '<div class="no-data">Unable to load alarms<br><small>Check AWS/DynamoDB config</small></div>';
+    }
+}
+
+// ============================================================
+// Event Timeline
+// ============================================================
+async function loadTimeline() {
+    const hours = document.getElementById('timeWindow').value;
+    const severity = document.getElementById('filterSeverity').value;
+    const eventType = document.getElementById('filterType').value;
+
+    let url = `/api/events/timeline?hours=${hours}&limit=100`;
+    if (severity) url += `&severity=${severity}`;
+    if (eventType) url += `&event_type=${eventType}`;
+
+    try {
+        const res = await fetch(url);
+        const data = await res.json();
+        const container = document.getElementById('timelineContainer');
+        document.getElementById('timelineCount').textContent = data.count;
+
+        if (data.count === 0) {
+            container.innerHTML = '<div class="no-data"><div class="icon">&#128340;</div>No events in this time window</div>';
+            return;
+        }
+
+        container.innerHTML = data.events.map(e => {
+            const badge = e.eventType || 'event';
+            const badgeClass = `badge-${badge}`;
+            return `
+                <div class="timeline-item" data-severity="${e.severity}" onclick="selectComponent('${e.component}')">
+                    <div class="timeline-time">${formatTime(e.timestamp)}</div>
+                    <div class="timeline-line"></div>
+                    <div class="timeline-content">
+                        <div class="timeline-title">
+                            <span class="timeline-badge ${badgeClass}">${badge}</span>
+                            ${escHtml(e.title)}
+                        </div>
+                        <div class="timeline-desc">${escHtml(e.description || e.component)}</div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    } catch (e) {
+        console.error('Failed to load timeline:', e);
+        document.getElementById('timelineContainer').innerHTML =
+            '<div class="no-data">Unable to load events<br><small>Check AWS/DynamoDB config</small></div>';
+    }
+}
+
+// ============================================================
+// Enriched Graph
+// ============================================================
+async function loadEnrichedGraph() {
+    try {
+        const hours = document.getElementById('timeWindow').value;
+        const res = await fetch(`/api/observability/enriched-graph?hours=${hours}`);
+        graphData = await res.json();
+        renderGraph(graphData);
+    } catch (e) {
+        console.error('Failed to load enriched graph, falling back to base graph:', e);
+        // Fallback to base graph
+        try {
+            const res = await fetch('/api/graph/full');
+            const data = await res.json();
+            // Add default status
+            data.nodes.forEach(n => { n.status = 'healthy'; n.event_count = 0; });
+            graphData = data;
+            renderGraph(graphData);
+        } catch (e2) {
+            document.getElementById('graphContainer').innerHTML =
+                '<div class="no-data" style="padding-top:40%">Unable to load graph<br><small>Check Neo4j connection</small></div>';
+        }
+    }
+}
+
+function renderGraph(data) {
+    const svg = d3.select('#graphSvg');
+    svg.selectAll('*').remove();
+
+    const width = document.getElementById('graphContainer').clientWidth;
+    const height = document.getElementById('graphContainer').clientHeight;
+
+    svgG = svg.append('g');
+
+    // Zoom
+    zoomBehavior = d3.zoom()
+        .scaleExtent([0.1, 4])
+        .on('zoom', e => svgG.attr('transform', e.transform));
+    svg.call(zoomBehavior);
+
+    // Arrow markers
+    svgG.append('defs').selectAll('marker')
+        .data(['arrow'])
+        .join('marker')
+        .attr('id', 'arrow')
+        .attr('viewBox', '0 -5 10 10')
+        .attr('refX', 25)
+        .attr('refY', 0)
+        .attr('markerWidth', 6)
+        .attr('markerHeight', 6)
+        .attr('orient', 'auto')
+        .append('path')
+        .attr('d', 'M0,-5L10,0L0,5')
+        .attr('fill', '#30363d');
+
+    // Build node id map
+    const nodeById = {};
+    data.nodes.forEach(n => { nodeById[n.id] = n; });
+
+    // Filter valid edges
+    const validEdges = data.edges.filter(e => nodeById[e.source] && nodeById[e.target]);
+
+    // Links
+    const link = svgG.append('g')
+        .selectAll('line')
+        .data(validEdges)
+        .join('line')
+        .attr('stroke', '#30363d')
+        .attr('stroke-width', 1)
+        .attr('marker-end', 'url(#arrow)');
+
+    // Nodes
+    const node = svgG.append('g')
+        .selectAll('g')
+        .data(data.nodes)
+        .join('g')
+        .attr('cursor', 'pointer')
+        .call(d3.drag()
+            .on('start', dragStarted)
+            .on('drag', dragged)
+            .on('end', dragEnded))
+        .on('click', (e, d) => selectComponent(d.props?.name));
+
+    // Health ring (outer circle)
+    node.append('circle')
+        .attr('class', 'node-health-ring')
+        .attr('r', d => getNodeRadius(d) + 4)
+        .attr('stroke', d => STATUS_COLORS[d.status] || STATUS_COLORS.healthy)
+        .attr('stroke-opacity', d => d.status === 'healthy' ? 0.3 : 0.8)
+        .attr('class', d => d.status === 'critical' ? 'pulsing' : '');
+
+    // Node circle
+    node.append('circle')
+        .attr('r', d => getNodeRadius(d))
+        .attr('fill', d => NODE_COLORS[d.label] || '#8b949e');
+
+    // Event count badge
+    node.filter(d => d.event_count > 0)
+        .append('circle')
+        .attr('cx', d => getNodeRadius(d) - 2)
+        .attr('cy', d => -(getNodeRadius(d) - 2))
+        .attr('r', 6)
+        .attr('fill', d => STATUS_COLORS[d.status] || '#58a6ff');
+
+    node.filter(d => d.event_count > 0)
+        .append('text')
+        .attr('x', d => getNodeRadius(d) - 2)
+        .attr('y', d => -(getNodeRadius(d) - 6))
+        .attr('text-anchor', 'middle')
+        .attr('font-size', '8px')
+        .attr('fill', '#fff')
+        .text(d => d.event_count > 9 ? '9+' : d.event_count);
+
+    // Labels
+    node.append('text')
+        .attr('class', 'node-label')
+        .attr('dy', d => getNodeRadius(d) + 14)
+        .attr('text-anchor', 'middle')
+        .text(d => d.props?.name || d.label);
+
+    // Simulation
+    simulation = d3.forceSimulation(data.nodes)
+        .force('link', d3.forceLink(validEdges).id(d => d.id).distance(80))
+        .force('charge', d3.forceManyBody().strength(-200))
+        .force('center', d3.forceCenter(width / 2, height / 2))
+        .force('collision', d3.forceCollide().radius(d => getNodeRadius(d) + 20))
+        .on('tick', () => {
+            link.attr('x1', d => d.source.x)
+                .attr('y1', d => d.source.y)
+                .attr('x2', d => d.target.x)
+                .attr('y2', d => d.target.y);
+            node.attr('transform', d => `translate(${d.x},${d.y})`);
+        });
+}
+
+function getNodeRadius(d) {
+    const label = d.label;
+    if (label === 'User') return 16;
+    if (label === 'Lambda') return 12;
+    if (label === 'API') return 14;
+    if (label === 'Table') return 11;
+    return 10;
+}
+
+function dragStarted(event, d) {
+    if (!event.active) simulation.alphaTarget(0.3).restart();
+    d.fx = d.x; d.fy = d.y;
+}
+function dragged(event, d) { d.fx = event.x; d.fy = event.y; }
+function dragEnded(event, d) {
+    if (!event.active) simulation.alphaTarget(0);
+    d.fx = null; d.fy = null;
+}
+function zoomFit() {
+    const svg = d3.select('#graphSvg');
+    const bounds = svgG.node().getBBox();
+    const w = document.getElementById('graphContainer').clientWidth;
+    const h = document.getElementById('graphContainer').clientHeight;
+    const scale = Math.min(w / bounds.width, h / bounds.height) * 0.85;
+    const tx = w / 2 - (bounds.x + bounds.width / 2) * scale;
+    const ty = h / 2 - (bounds.y + bounds.height / 2) * scale;
+    svg.transition().duration(500).call(zoomBehavior.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
+}
+function zoomIn() { d3.select('#graphSvg').transition().call(zoomBehavior.scaleBy, 1.3); }
+function zoomOut() { d3.select('#graphSvg').transition().call(zoomBehavior.scaleBy, 0.7); }
+
+// ============================================================
+// Root Cause Trace
+// ============================================================
+function selectComponent(name) {
+    if (!name) return;
+    document.getElementById('traceSelect').value = name;
+    runTrace(name);
+}
+
+async function runTrace(component) {
+    if (!component) return;
+    const traceBody = document.getElementById('traceBody');
+    const hours = document.getElementById('timeWindow').value;
+
+    traceBody.innerHTML = '<div class="no-data"><div class="loading-spinner"></div><br>Analyzing dependencies...</div>';
+
+    try {
+        const res = await fetch(`/api/observability/root-cause/${encodeURIComponent(component)}?hours=${hours}`);
+        const data = await res.json();
+        renderTrace(data);
+    } catch (e) {
+        console.error('Failed to run trace:', e);
+        traceBody.innerHTML = '<div class="no-data">Unable to run trace<br><small>Check services</small></div>';
+    }
+}
+
+function renderTrace(data) {
+    const traceBody = document.getElementById('traceBody');
+    let html = '';
+
+    // Dependency chain
+    html += '<div class="trace-section">';
+    html += '<div class="trace-section-title">Dependency Chain</div>';
+    html += '<div class="dep-chain">';
+    data.dependency_chain.forEach((name, i) => {
+        const cls = i === 0 ? 'symptom' : (data.probable_causes.some(c => c.component === name) ? 'cause' : '');
+        if (i > 0) html += '<span class="dep-chain-arrow">&#8594;</span>';
+        html += `<span class="dep-chain-node ${cls}">${escHtml(name)}</span>`;
+    });
+    html += '</div></div>';
+
+    // Probable causes
+    html += '<div class="trace-section">';
+    html += `<div class="trace-section-title">Probable Causes (${data.probable_causes.length})</div>`;
+    if (data.probable_causes.length === 0) {
+        html += '<div style="font-size:12px; color:var(--text-muted); padding:8px 0;">No probable causes found in this time window</div>';
+    } else {
+        data.probable_causes.forEach(c => {
+            const scoreClass = c.relevance_score >= 0.7 ? 'high' : '';
+            html += `
+                <div class="cause-item">
+                    <div class="cause-header">
+                        <span class="cause-name">${escHtml(c.component)}</span>
+                        <span class="cause-score ${scoreClass}">${(c.relevance_score * 100).toFixed(0)}%</span>
+                    </div>
+                    <div class="cause-detail">
+                        ${c.relationship} &middot; ${escHtml(c.event?.title || c.event?.eventType || 'event')}
+                    </div>
+                    <div class="cause-detail">
+                        ${formatTime(c.event?.timestamp)} &middot; ${c.event?.severity || ''}
+                    </div>
+                </div>
+            `;
+        });
+    }
+    html += '</div>';
+
+    // Correlated events
+    html += '<div class="trace-section">';
+    html += `<div class="trace-section-title">All Correlated Events (${data.correlated_events.length})</div>`;
+    data.correlated_events.slice(0, 20).forEach(c => {
+        html += `
+            <div class="cause-item">
+                <div class="cause-header">
+                    <span class="cause-name" style="font-size:12px">${escHtml(c.component)}</span>
+                    <span class="cause-score">${(c.relevance_score * 100).toFixed(0)}%</span>
+                </div>
+                <div class="cause-detail">
+                    ${c.relationship} &middot; ${escHtml(c.event?.title || '')}
+                </div>
+            </div>
+        `;
+    });
+    if (data.correlated_events.length > 20) {
+        html += `<div style="font-size:11px; color:var(--text-muted); text-align:center; padding:6px;">... and ${data.correlated_events.length - 20} more</div>`;
+    }
+    html += '</div>';
+
+    traceBody.innerHTML = html;
+}
+
+// ============================================================
+// Helpers
+// ============================================================
+function formatTime(timestamp) {
+    if (!timestamp) return '';
+    try {
+        const ts = timestamp.split('#')[0]; // Remove event ID suffix
+        const d = new Date(ts);
+        if (isNaN(d)) return timestamp.substring(11, 16);
+        const now = new Date();
+        const diffMs = now - d;
+        const diffMin = Math.floor(diffMs / 60000);
+        if (diffMin < 1) return 'now';
+        if (diffMin < 60) return `${diffMin}m ago`;
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) return `${diffHr}h ago`;
+        const diffDay = Math.floor(diffHr / 24);
+        return `${diffDay}d ago`;
+    } catch {
+        return '';
+    }
+}
+
+function escHtml(str) {
+    if (!str) return '';
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SRE Agent — Architecture Visualizer</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-hover: #1c2333;
+      --border: #30363d;
+      --text: #c9d1d9;
+      --text-dim: #8b949e;
+      --accent: #58a6ff;
+      --accent-soft: #1f6feb;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --orange: #db6d28;
+      --red: #f85149;
+      --purple: #bc8cff;
+      --pink: #f778ba;
+      --cyan: #39d353;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    /* ---- Header ---- */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      z-index: 100;
+      position: relative;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .logo {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+    }
+
+    .logo span {
+      color: var(--text-dim);
+      font-weight: 400;
+      font-size: 14px;
+      margin-left: 8px;
+    }
+
+    /* ---- Controls Bar ---- */
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    select, input[type="text"] {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    select:focus, input:focus {
+      border-color: var(--accent);
+    }
+
+    .btn {
+      background: var(--accent-soft);
+      color: #fff;
+      border: none;
+      padding: 6px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background 0.15s;
+    }
+
+    .btn:hover { background: var(--accent); }
+
+    .btn-secondary {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+    }
+
+    .btn-group {
+      display: flex;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .btn-group .btn {
+      border-radius: 0;
+      border-right: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .btn-group .btn:first-child { border-radius: 6px 0 0 6px; }
+    .btn-group .btn:last-child { border-radius: 0 6px 6px 0; border-right: none; }
+    .btn-group .btn.active { background: var(--accent); }
+
+    /* ---- Layout ---- */
+    .main {
+      display: flex;
+      height: calc(100vh - 52px);
+    }
+
+    /* ---- Sidebar ---- */
+    .sidebar {
+      width: 300px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 16px;
+      flex-shrink: 0;
+    }
+
+    .sidebar h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-dim);
+      margin-bottom: 10px;
+      margin-top: 18px;
+    }
+
+    .sidebar h3:first-child { margin-top: 0; }
+
+    .component-list {
+      list-style: none;
+    }
+
+    .component-list li {
+      padding: 6px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.1s;
+    }
+
+    .component-list li:hover {
+      background: var(--surface-hover);
+    }
+
+    .component-list li.active {
+      background: var(--accent-soft);
+      color: #fff;
+    }
+
+    .type-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 10px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* ---- Graph Canvas ---- */
+    .graph-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+    }
+
+    /* ---- Node Styles ---- */
+    .node-group { cursor: pointer; }
+
+    .node-circle {
+      stroke-width: 2;
+      transition: r 0.2s;
+    }
+
+    .node-label {
+      font-size: 11px;
+      fill: var(--text);
+      text-anchor: middle;
+      pointer-events: none;
+      font-weight: 500;
+    }
+
+    .node-type-label {
+      font-size: 9px;
+      fill: var(--text-dim);
+      text-anchor: middle;
+      pointer-events: none;
+    }
+
+    .node-group:hover .node-circle {
+      stroke-width: 3;
+      filter: brightness(1.3);
+    }
+
+    .node-group.highlighted .node-circle {
+      stroke-width: 4;
+      filter: drop-shadow(0 0 8px currentColor);
+    }
+
+    .node-group.dimmed {
+      opacity: 0.15;
+    }
+
+    /* ---- Edge Styles ---- */
+    .edge-line {
+      stroke-opacity: 0.4;
+      stroke-width: 1.5;
+      fill: none;
+    }
+
+    .edge-line.highlighted {
+      stroke-opacity: 0.9;
+      stroke-width: 2.5;
+    }
+
+    .edge-line.dimmed {
+      stroke-opacity: 0.05;
+    }
+
+    .edge-label {
+      font-size: 9px;
+      fill: var(--text-dim);
+      text-anchor: middle;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .edge-label.highlighted {
+      opacity: 1;
+      fill: var(--text);
+    }
+
+    /* ---- Info Panel ---- */
+    .info-panel {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 340px;
+      max-height: calc(100vh - 100px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      overflow-y: auto;
+      z-index: 50;
+      display: none;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    .info-panel.open { display: block; }
+
+    .info-panel h2 {
+      font-size: 16px;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .info-panel .info-type {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+    }
+
+    .info-panel .info-desc {
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.5;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .info-panel .info-section {
+      margin-bottom: 12px;
+    }
+
+    .info-panel .info-section h4 {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+
+    .info-panel .dep-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 4px 0;
+      cursor: pointer;
+    }
+
+    .info-panel .dep-item:hover {
+      color: var(--accent);
+    }
+
+    .info-panel .dep-arrow {
+      color: var(--text-dim);
+      font-size: 10px;
+    }
+
+    .info-panel .prop-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(48, 54, 61, 0.5);
+    }
+
+    .info-panel .prop-key {
+      color: var(--text-dim);
+    }
+
+    .info-panel .prop-val {
+      color: var(--text);
+      text-align: right;
+      max-width: 200px;
+      word-break: break-word;
+    }
+
+    .close-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 18px;
+    }
+
+    .close-btn:hover { color: var(--text); }
+
+    /* ---- Legend ---- */
+    .legend {
+      position: absolute;
+      bottom: 16px;
+      left: 316px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 16px;
+      background: rgba(22, 27, 34, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      z-index: 50;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    /* ---- Tooltip ---- */
+    .tooltip {
+      position: absolute;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 12px;
+      pointer-events: none;
+      z-index: 200;
+      display: none;
+      max-width: 300px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+
+    /* Stats bar */
+    .stats-bar {
+      display: flex;
+      gap: 16px;
+      padding: 6px 0;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .stats-bar strong {
+      color: var(--accent);
+    }
+
+    /* Search */
+    .search-wrapper {
+      position: relative;
+    }
+
+    .search-wrapper input {
+      width: 220px;
+      padding-left: 30px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-dim);
+      font-size: 13px;
+    }
+
+    /* Zoom controls */
+    .zoom-controls {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      z-index: 50;
+    }
+
+    .zoom-btn {
+      width: 32px;
+      height: 32px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .zoom-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">SRE Agent <span>Architecture Visualizer</span></div>
+      <div class="stats-bar" id="statsBar"></div>
+    </div>
+    <div class="controls">
+      <div class="search-wrapper">
+        <span class="search-icon">&#128269;</span>
+        <input type="text" id="searchInput" placeholder="Search components..." />
+      </div>
+      <select id="viewSelect">
+        <option value="full">Full Architecture</option>
+        <optgroup label="Workflows" id="workflowOptions"></optgroup>
+      </select>
+      <div class="btn-group" id="directionBtns">
+        <button class="btn btn-secondary" data-dir="upstream" title="Upstream dependencies">&#8593; Up</button>
+        <button class="btn btn-secondary active" data-dir="both" title="Both directions">&#8597; Both</button>
+        <button class="btn btn-secondary" data-dir="downstream" title="Downstream dependencies">&#8595; Down</button>
+      </div>
+      <button class="btn btn-secondary" id="resetBtn" title="Reset view">Reset</button>
+    </div>
+  </div>
+
+  <!-- Main Layout -->
+  <div class="main">
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+      <h3>Components</h3>
+      <ul class="component-list" id="componentList"></ul>
+    </div>
+
+    <!-- Graph Canvas -->
+    <div class="graph-container" id="graphContainer">
+      <svg id="graphSvg">
+        <defs>
+          <marker id="arrowhead" viewBox="0 -5 10 10" refX="20" refY="0"
+                  markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,-5L10,0L0,5" fill="var(--text-dim)" />
+          </marker>
+        </defs>
+      </svg>
+
+      <!-- Legend -->
+      <div class="legend" id="legend"></div>
+
+      <!-- Zoom Controls -->
+      <div class="zoom-controls">
+        <button class="zoom-btn" id="zoomIn">+</button>
+        <button class="zoom-btn" id="zoomOut">&minus;</button>
+        <button class="zoom-btn" id="zoomFit" title="Fit to screen">&#9634;</button>
+      </div>
+
+      <!-- Info Panel -->
+      <div class="info-panel" id="infoPanel">
+        <button class="close-btn" id="closeInfo">&times;</button>
+        <h2 id="infoName"></h2>
+        <div class="info-type" id="infoType"></div>
+        <div class="info-desc" id="infoDesc"></div>
+        <div id="infoProps"></div>
+        <div id="infoDeps"></div>
+      </div>
+
+      <!-- Tooltip -->
+      <div class="tooltip" id="tooltip"></div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // Configuration
+    // ============================================================
+    const NODE_COLORS = {
+      User:          '#58a6ff',
+      Frontend:      '#3fb950',
+      CDN:           '#f0883e',
+      Bucket:        '#d29922',
+      Auth:          '#f778ba',
+      API:           '#bc8cff',
+      Lambda:        '#39d353',
+      Layer:         '#56d364',
+      Table:         '#79c0ff',
+      Model:         '#ff7b72',
+      KnowledgeBase: '#ffa657',
+      Queue:         '#d2a8ff',
+      Scheduler:     '#a5d6ff',
+      Email:         '#f85149',
+      Logging:       '#8b949e',
+      Workflow:      '#c9d1d9',
+    };
+
+    const NODE_SIZES = {
+      User: 28, Frontend: 24, CDN: 20, API: 22,
+      Lambda: 18, Table: 18, Model: 20, Bucket: 16,
+      Auth: 20, KnowledgeBase: 20, Queue: 16, Layer: 14,
+      Scheduler: 16, Email: 14, Logging: 14, Workflow: 22,
+    };
+
+    const EDGE_COLORS = {
+      ACCESSES: '#58a6ff', SERVES: '#3fb950', READS_FROM: '#79c0ff',
+      WRITES_TO: '#f85149', TRIGGERS: '#ffa657', ROUTES_TO: '#bc8cff',
+      AUTHORIZES: '#f778ba', STREAMS_FROM: '#ff7b72', PUSHES_TO: '#d2a8ff',
+      USES_LAYER: '#56d364', USES_MODEL: '#ffa657', RETRIEVES_FROM: '#d29922',
+      AUTHENTICATES_WITH: '#f778ba', ISSUES_TOKEN: '#f778ba',
+      PART_OF: '#8b949e', LOGS_TO: '#8b949e', CONNECTS_VIA: '#58a6ff',
+      HOSTED_IN: '#d29922', STORES_CODE: '#d29922', USES_SDK: '#3fb950',
+      CREATES_SCHEDULE: '#a5d6ff', DELETES_SCHEDULE: '#a5d6ff',
+      GENERATES_WITH: '#ff7b72', SENDS_VIA: '#f85149',
+      INDEXES_INTO: '#ffa657', FORWARDS_TO: '#d2a8ff',
+    };
+
+    // ============================================================
+    // State
+    // ============================================================
+    let graphData = { nodes: [], edges: [] };
+    let simulation = null;
+    let selectedNode = null;
+    let currentDirection = 'both';
+    let allComponents = [];
+
+    // ============================================================
+    // DOM References
+    // ============================================================
+    const svg = d3.select('#graphSvg');
+    const container = document.getElementById('graphContainer');
+    const searchInput = document.getElementById('searchInput');
+    const viewSelect = document.getElementById('viewSelect');
+    const componentList = document.getElementById('componentList');
+    const infoPanel = document.getElementById('infoPanel');
+    const tooltip = document.getElementById('tooltip');
+    const statsBar = document.getElementById('statsBar');
+    const legend = document.getElementById('legend');
+
+    // SVG groups
+    const g = svg.append('g');
+    const edgeGroup = g.append('g').attr('class', 'edges');
+    const nodeGroup = g.append('g').attr('class', 'nodes');
+
+    // Zoom
+    const zoom = d3.zoom()
+      .scaleExtent([0.1, 4])
+      .on('zoom', (event) => g.attr('transform', event.transform));
+
+    svg.call(zoom);
+
+    document.getElementById('zoomIn').addEventListener('click', () =>
+      svg.transition().duration(300).call(zoom.scaleBy, 1.4));
+    document.getElementById('zoomOut').addEventListener('click', () =>
+      svg.transition().duration(300).call(zoom.scaleBy, 0.7));
+    document.getElementById('zoomFit').addEventListener('click', fitToScreen);
+
+    // ============================================================
+    // Data Loading
+    // ============================================================
+    async function fetchJSON(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+      return res.json();
+    }
+
+    async function init() {
+      try {
+        // Load components, workflows, and full graph in parallel
+        const [components, workflows, graph] = await Promise.all([
+          fetchJSON('/api/components'),
+          fetchJSON('/api/workflows'),
+          fetchJSON('/api/graph/full'),
+        ]);
+
+        allComponents = components;
+        populateSidebar(components);
+        populateWorkflows(workflows);
+        renderGraph(graph);
+        updateStats(graph);
+        buildLegend(graph);
+      } catch (err) {
+        console.error('Init failed:', err);
+        statsBar.innerHTML = `<span style="color:var(--red)">Failed to load: ${err.message}. Is Neo4j connected?</span>`;
+      }
+    }
+
+    // ============================================================
+    // Sidebar
+    // ============================================================
+    function populateSidebar(components) {
+      // Group by type
+      const grouped = {};
+      components.forEach(c => {
+        (grouped[c.type] = grouped[c.type] || []).push(c);
+      });
+
+      componentList.innerHTML = '';
+      Object.entries(grouped).sort().forEach(([type, items]) => {
+        const header = document.createElement('li');
+        header.style.cssText = 'font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-dim);padding:10px 10px 4px;cursor:default;';
+        header.textContent = type;
+        componentList.appendChild(header);
+
+        items.forEach(item => {
+          const li = document.createElement('li');
+          li.dataset.name = item.name;
+          const dot = document.createElement('span');
+          dot.className = 'legend-dot';
+          dot.style.background = NODE_COLORS[type] || '#8b949e';
+          li.appendChild(dot);
+          li.appendChild(document.createTextNode(item.name));
+          li.addEventListener('click', () => focusComponent(item.name));
+          componentList.appendChild(li);
+        });
+      });
+    }
+
+    function populateWorkflows(workflows) {
+      const optgroup = document.getElementById('workflowOptions');
+      workflows.forEach(wf => {
+        const opt = document.createElement('option');
+        opt.value = `workflow:${wf.name}`;
+        opt.textContent = wf.name;
+        optgroup.appendChild(opt);
+      });
+    }
+
+    // ============================================================
+    // Graph Rendering
+    // ============================================================
+    function renderGraph(data) {
+      graphData = data;
+
+      // Build node map
+      const nodeMap = new Map();
+      data.nodes.forEach(n => {
+        const nodeObj = n.props ? { ...n.props, id: n.id, label: n.label } : { ...n, id: n.id, label: n.label };
+        nodeMap.set(n.id, nodeObj);
+      });
+
+      // Build edges with references
+      const edges = data.edges
+        .filter(e => nodeMap.has(e.source) && nodeMap.has(e.target))
+        .map(e => ({
+          source: e.source,
+          target: e.target,
+          type: e.type,
+          props: e.props || {},
+        }));
+
+      const nodes = Array.from(nodeMap.values());
+
+      // Stop old simulation
+      if (simulation) simulation.stop();
+
+      // Clear SVG
+      edgeGroup.selectAll('*').remove();
+      nodeGroup.selectAll('*').remove();
+
+      // ---- Edges ----
+      const edgeSelection = edgeGroup.selectAll('.edge-group')
+        .data(edges)
+        .join('g')
+        .attr('class', 'edge-group');
+
+      edgeSelection.append('line')
+        .attr('class', 'edge-line')
+        .attr('stroke', d => EDGE_COLORS[d.type] || '#30363d')
+        .attr('marker-end', 'url(#arrowhead)');
+
+      edgeSelection.append('text')
+        .attr('class', 'edge-label')
+        .text(d => d.type);
+
+      // ---- Nodes ----
+      const nodeSelection = nodeGroup.selectAll('.node-group')
+        .data(nodes, d => d.id)
+        .join('g')
+        .attr('class', 'node-group')
+        .call(d3.drag()
+          .on('start', dragStarted)
+          .on('drag', dragged)
+          .on('end', dragEnded)
+        );
+
+      nodeSelection.append('circle')
+        .attr('class', 'node-circle')
+        .attr('r', d => NODE_SIZES[d.label] || 16)
+        .attr('fill', d => NODE_COLORS[d.label] || '#8b949e')
+        .attr('stroke', d => d3.color(NODE_COLORS[d.label] || '#8b949e').brighter(0.5));
+
+      nodeSelection.append('text')
+        .attr('class', 'node-label')
+        .attr('dy', d => (NODE_SIZES[d.label] || 16) + 14)
+        .text(d => d.name || '');
+
+      nodeSelection.append('text')
+        .attr('class', 'node-type-label')
+        .attr('dy', d => (NODE_SIZES[d.label] || 16) + 26)
+        .text(d => d.label);
+
+      // Events
+      nodeSelection
+        .on('click', (event, d) => {
+          event.stopPropagation();
+          selectNode(d, nodes, edges);
+        })
+        .on('mouseenter', (event, d) => {
+          showTooltip(event, d);
+          highlightNode(d, nodes, edges);
+        })
+        .on('mouseleave', () => {
+          hideTooltip();
+          if (!selectedNode) clearHighlights();
+        });
+
+      svg.on('click', () => {
+        selectedNode = null;
+        clearHighlights();
+        infoPanel.classList.remove('open');
+        document.querySelectorAll('.component-list li.active').forEach(li => li.classList.remove('active'));
+      });
+
+      // ---- Simulation ----
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+
+      simulation = d3.forceSimulation(nodes)
+        .force('link', d3.forceLink(edges).id(d => d.id).distance(120))
+        .force('charge', d3.forceManyBody().strength(-400))
+        .force('center', d3.forceCenter(width / 2, height / 2))
+        .force('collision', d3.forceCollide().radius(d => (NODE_SIZES[d.label] || 16) + 20))
+        .on('tick', () => {
+          edgeSelection.select('.edge-line')
+            .attr('x1', d => d.source.x)
+            .attr('y1', d => d.source.y)
+            .attr('x2', d => d.target.x)
+            .attr('y2', d => d.target.y);
+
+          edgeSelection.select('.edge-label')
+            .attr('x', d => (d.source.x + d.target.x) / 2)
+            .attr('y', d => (d.source.y + d.target.y) / 2 - 6);
+
+          nodeSelection.attr('transform', d => `translate(${d.x},${d.y})`);
+        });
+
+      // After stabilization, fit to screen
+      simulation.on('end', fitToScreen);
+      setTimeout(fitToScreen, 2000);
+    }
+
+    // ============================================================
+    // Interactions
+    // ============================================================
+    function selectNode(d, nodes, edges) {
+      selectedNode = d;
+      highlightNode(d, nodes, edges);
+      showInfoPanel(d, edges);
+
+      // Update sidebar
+      document.querySelectorAll('.component-list li.active').forEach(li => li.classList.remove('active'));
+      const li = document.querySelector(`.component-list li[data-name="${d.name}"]`);
+      if (li) { li.classList.add('active'); li.scrollIntoView({ block: 'nearest' }); }
+    }
+
+    function highlightNode(d, nodes, edges) {
+      const connectedIds = new Set();
+      connectedIds.add(d.id);
+
+      edges.forEach(e => {
+        const sid = typeof e.source === 'object' ? e.source.id : e.source;
+        const tid = typeof e.target === 'object' ? e.target.id : e.target;
+        if (sid === d.id) connectedIds.add(tid);
+        if (tid === d.id) connectedIds.add(sid);
+      });
+
+      nodeGroup.selectAll('.node-group')
+        .classed('highlighted', n => n.id === d.id)
+        .classed('dimmed', n => !connectedIds.has(n.id));
+
+      edgeGroup.selectAll('.edge-group').each(function(e) {
+        const sid = typeof e.source === 'object' ? e.source.id : e.source;
+        const tid = typeof e.target === 'object' ? e.target.id : e.target;
+        const isConnected = sid === d.id || tid === d.id;
+        d3.select(this).select('.edge-line')
+          .classed('highlighted', isConnected)
+          .classed('dimmed', !isConnected);
+        d3.select(this).select('.edge-label')
+          .classed('highlighted', isConnected);
+      });
+    }
+
+    function clearHighlights() {
+      nodeGroup.selectAll('.node-group')
+        .classed('highlighted', false)
+        .classed('dimmed', false);
+      edgeGroup.selectAll('.edge-group .edge-line')
+        .classed('highlighted', false)
+        .classed('dimmed', false);
+      edgeGroup.selectAll('.edge-group .edge-label')
+        .classed('highlighted', false);
+    }
+
+    function showInfoPanel(d, edges) {
+      document.getElementById('infoName').textContent = d.name || '';
+      document.getElementById('infoType').textContent = d.label || '';
+      document.getElementById('infoDesc').textContent = d.description || '';
+
+      // Properties
+      const propsDiv = document.getElementById('infoProps');
+      propsDiv.innerHTML = '<div class="info-section"><h4>Properties</h4></div>';
+      const propsSection = propsDiv.firstChild;
+      const skipKeys = ['name', 'description', 'label', 'id', 'x', 'y', 'vx', 'vy', 'fx', 'fy', 'index'];
+      Object.entries(d).filter(([k]) => !skipKeys.includes(k) && d[k]).forEach(([key, val]) => {
+        const row = document.createElement('div');
+        row.className = 'prop-row';
+        row.innerHTML = `<span class="prop-key">${key}</span><span class="prop-val">${val}</span>`;
+        propsSection.appendChild(row);
+      });
+
+      // Dependencies
+      const depsDiv = document.getElementById('infoDeps');
+      depsDiv.innerHTML = '';
+
+      const downstream = edges.filter(e => {
+        const sid = typeof e.source === 'object' ? e.source.id : e.source;
+        return sid === d.id;
+      });
+
+      const upstream = edges.filter(e => {
+        const tid = typeof e.target === 'object' ? e.target.id : e.target;
+        return tid === d.id;
+      });
+
+      if (downstream.length > 0) {
+        const section = document.createElement('div');
+        section.className = 'info-section';
+        section.innerHTML = '<h4>Downstream Dependencies &#8595;</h4>';
+        downstream.forEach(e => {
+          const target = typeof e.target === 'object' ? e.target : graphData.nodes.find(n => n.id === e.target);
+          if (!target) return;
+          const item = document.createElement('div');
+          item.className = 'dep-item';
+          item.innerHTML = `<span class="dep-arrow">&#8594;</span> <strong>${e.type}</strong> &#8594; ${target.name || ''}`;
+          item.addEventListener('click', () => {
+            const nodeData = nodeGroup.selectAll('.node-group').data().find(n => n.id === target.id);
+            if (nodeData) selectNode(nodeData, nodeGroup.selectAll('.node-group').data(), edgeGroup.selectAll('.edge-group').data());
+          });
+          section.appendChild(item);
+        });
+        depsDiv.appendChild(section);
+      }
+
+      if (upstream.length > 0) {
+        const section = document.createElement('div');
+        section.className = 'info-section';
+        section.innerHTML = '<h4>Upstream Dependencies &#8593;</h4>';
+        upstream.forEach(e => {
+          const source = typeof e.source === 'object' ? e.source : graphData.nodes.find(n => n.id === e.source);
+          if (!source) return;
+          const item = document.createElement('div');
+          item.className = 'dep-item';
+          item.innerHTML = `<span class="dep-arrow">&#8592;</span> ${source.name || ''} &#8594; <strong>${e.type}</strong>`;
+          item.addEventListener('click', () => {
+            const nodeData = nodeGroup.selectAll('.node-group').data().find(n => n.id === source.id);
+            if (nodeData) selectNode(nodeData, nodeGroup.selectAll('.node-group').data(), edgeGroup.selectAll('.edge-group').data());
+          });
+          section.appendChild(item);
+        });
+        depsDiv.appendChild(section);
+      }
+
+      infoPanel.classList.add('open');
+    }
+
+    // ============================================================
+    // Tooltip
+    // ============================================================
+    function showTooltip(event, d) {
+      tooltip.style.display = 'block';
+      tooltip.innerHTML = `<strong>${d.name}</strong><br><span style="color:var(--text-dim)">${d.label}</span>`;
+      tooltip.style.left = (event.clientX + 12) + 'px';
+      tooltip.style.top = (event.clientY - 12) + 'px';
+    }
+
+    function hideTooltip() {
+      tooltip.style.display = 'none';
+    }
+
+    // ============================================================
+    // Drag Handlers
+    // ============================================================
+    function dragStarted(event, d) {
+      if (!event.active) simulation.alphaTarget(0.3).restart();
+      d.fx = d.x;
+      d.fy = d.y;
+    }
+
+    function dragged(event, d) {
+      d.fx = event.x;
+      d.fy = event.y;
+    }
+
+    function dragEnded(event, d) {
+      if (!event.active) simulation.alphaTarget(0);
+      d.fx = null;
+      d.fy = null;
+    }
+
+    // ============================================================
+    // Fit to Screen
+    // ============================================================
+    function fitToScreen() {
+      const nodes = nodeGroup.selectAll('.node-group').data();
+      if (nodes.length === 0) return;
+
+      const bounds = {
+        x1: d3.min(nodes, d => d.x) - 60,
+        y1: d3.min(nodes, d => d.y) - 60,
+        x2: d3.max(nodes, d => d.x) + 60,
+        y2: d3.max(nodes, d => d.y) + 60,
+      };
+
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      const bw = bounds.x2 - bounds.x1;
+      const bh = bounds.y2 - bounds.y1;
+      const scale = Math.min(width / bw, height / bh, 2) * 0.85;
+      const cx = (bounds.x1 + bounds.x2) / 2;
+      const cy = (bounds.y1 + bounds.y2) / 2;
+
+      svg.transition().duration(500).call(
+        zoom.transform,
+        d3.zoomIdentity
+          .translate(width / 2, height / 2)
+          .scale(scale)
+          .translate(-cx, -cy)
+      );
+    }
+
+    // ============================================================
+    // Stats & Legend
+    // ============================================================
+    function updateStats(data) {
+      const nodeCount = data.nodes.length;
+      const edgeCount = data.edges.length;
+      const types = new Set(data.nodes.map(n => n.label));
+      statsBar.innerHTML = `<strong>${nodeCount}</strong> nodes &middot; <strong>${edgeCount}</strong> relationships &middot; <strong>${types.size}</strong> types`;
+    }
+
+    function buildLegend(data) {
+      const types = [...new Set(data.nodes.map(n => n.label))].sort();
+      legend.innerHTML = types.map(t =>
+        `<div class="legend-item"><div class="legend-dot" style="background:${NODE_COLORS[t] || '#8b949e'}"></div>${t}</div>`
+      ).join('');
+    }
+
+    // ============================================================
+    // Event Handlers
+    // ============================================================
+
+    // View selector
+    viewSelect.addEventListener('change', async (e) => {
+      const val = e.target.value;
+      if (val === 'full') {
+        const graph = await fetchJSON('/api/graph/full');
+        renderGraph(graph);
+        updateStats(graph);
+        buildLegend(graph);
+      } else if (val.startsWith('workflow:')) {
+        const wfName = val.replace('workflow:', '');
+        const graph = await fetchJSON(`/api/graph/workflow/${encodeURIComponent(wfName)}`);
+        renderGraph(graph);
+        updateStats(graph);
+        buildLegend(graph);
+      }
+    });
+
+    // Direction buttons
+    document.querySelectorAll('#directionBtns .btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#directionBtns .btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentDirection = btn.dataset.dir;
+        if (selectedNode) focusComponent(selectedNode.name);
+      });
+    });
+
+    // Search
+    searchInput.addEventListener('input', (e) => {
+      const query = e.target.value.toLowerCase();
+      document.querySelectorAll('.component-list li[data-name]').forEach(li => {
+        const name = li.dataset.name.toLowerCase();
+        li.style.display = name.includes(query) ? '' : 'none';
+      });
+
+      if (query.length > 1) {
+        const nodes = nodeGroup.selectAll('.node-group').data();
+        const matched = nodes.filter(n => n.name && n.name.toLowerCase().includes(query));
+        if (matched.length > 0) {
+          const matchedIds = new Set(matched.map(n => n.id));
+          nodeGroup.selectAll('.node-group')
+            .classed('dimmed', n => !matchedIds.has(n.id));
+        }
+      } else {
+        clearHighlights();
+      }
+    });
+
+    // Focus component (from sidebar click or direction change)
+    async function focusComponent(name) {
+      try {
+        const graph = await fetchJSON(`/api/graph/component/${encodeURIComponent(name)}?direction=${currentDirection}`);
+        renderGraph(graph);
+        updateStats(graph);
+        buildLegend(graph);
+
+        // After rendering, select the focused node
+        setTimeout(() => {
+          const nodes = nodeGroup.selectAll('.node-group').data();
+          const edges = edgeGroup.selectAll('.edge-group').data();
+          const target = nodes.find(n => n.name === name);
+          if (target) selectNode(target, nodes, edges);
+        }, 500);
+      } catch (err) {
+        console.error('Focus failed:', err);
+      }
+    }
+
+    // Reset
+    document.getElementById('resetBtn').addEventListener('click', async () => {
+      selectedNode = null;
+      searchInput.value = '';
+      viewSelect.value = 'full';
+      clearHighlights();
+      infoPanel.classList.remove('open');
+      document.querySelectorAll('.component-list li.active').forEach(li => li.classList.remove('active'));
+      document.querySelectorAll('.component-list li[data-name]').forEach(li => li.style.display = '');
+
+      const graph = await fetchJSON('/api/graph/full');
+      renderGraph(graph);
+      updateStats(graph);
+      buildLegend(graph);
+    });
+
+    // Close info panel
+    document.getElementById('closeInfo').addEventListener('click', () => {
+      infoPanel.classList.remove('open');
+      selectedNode = null;
+      clearHighlights();
+    });
+
+    // ============================================================
+    // Init
+    // ============================================================
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dependency Mapping Tool — Business Case &amp; Product Document</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    color: #1a1a2e; line-height: 1.6; background: #fff;
+    padding: 36px 40px; max-width: 920px; margin: 0 auto;
+  }
+
+  /* ---- Cover ---- */
+  .cover {
+    text-align: center; padding: 44px 0 36px;
+    border-bottom: 3px solid #0f3460; margin-bottom: 36px;
+  }
+  .cover h1 { font-size: 28px; color: #0f3460; margin-bottom: 6px; letter-spacing: -0.5px; }
+  .cover .subtitle { font-size: 17px; color: #16213e; font-weight: 300; margin-bottom: 18px; }
+  .cover .scope-badges { margin: 12px 0 18px; }
+  .cover .badge {
+    display: inline-block; padding: 4px 14px; border-radius: 20px; margin: 3px 5px;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.3px;
+  }
+  .badge-blue  { background: #e3f2fd; border: 1px solid #2196f3; color: #1565c0; }
+  .badge-red   { background: #fce4ec; border: 1px solid #e94560; color: #c62828; }
+  .badge-green { background: #e8f5e9; border: 1px solid #4caf50; color: #2e7d32; }
+  .badge-pur   { background: #f3e5f5; border: 1px solid #9c27b0; color: #6a1b9a; }
+  .cover .meta { font-size: 12.5px; color: #777; }
+  .cover .meta span { margin: 0 10px; }
+
+  /* ---- TOC ---- */
+  .toc { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; padding: 20px 28px; margin-bottom: 32px; }
+  .toc h3 { font-size: 14px; color: #0f3460; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.8px; }
+  .toc ol { font-size: 13px; line-height: 2.0; margin-left: 18px; }
+  .toc a { color: #0f3460; text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  .toc .toc-sub { font-size: 12px; color: #666; margin-left: 18px; }
+
+  /* ---- Headings ---- */
+  h2 {
+    font-size: 19px; color: #0f3460;
+    border-bottom: 2px solid #e94560;
+    padding-bottom: 5px; margin: 34px 0 14px; page-break-after: avoid;
+  }
+  h3 { font-size: 15px; color: #16213e; margin: 22px 0 8px; page-break-after: avoid; }
+  h4 { font-size: 13.5px; color: #533483; margin: 14px 0 6px; }
+  p  { margin: 7px 0; font-size: 13.5px; }
+  ul, ol { margin: 6px 0 6px 22px; font-size: 13.5px; }
+  li { margin: 3px 0; }
+
+  /* ---- Tables ---- */
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 12.5px; page-break-inside: avoid; }
+  th { background: #0f3460; color: #fff; padding: 7px 10px; text-align: left; font-weight: 600; }
+  td { padding: 6px 10px; border-bottom: 1px solid #e0e0e0; }
+  tr:nth-child(even) td { background: #f8f9fa; }
+  td.center { text-align: center; }
+
+  /* ---- Code ---- */
+  pre {
+    background: #1a1a2e; color: #e0e0e0;
+    padding: 14px 18px; border-radius: 6px;
+    overflow-x: auto; font-size: 11.5px; line-height: 1.55;
+    margin: 8px 0 14px; page-break-inside: avoid;
+    white-space: pre;
+  }
+  code { font-family: 'SF Mono', 'Fira Code', Consolas, monospace; }
+  .ic {
+    background: #eef2ff; padding: 1px 5px; border-radius: 3px;
+    font-size: 12.5px; color: #533483;
+    font-family: 'SF Mono', 'Fira Code', Consolas, monospace;
+  }
+  .kw { color: #c792ea; } .str { color: #c3e88d; } .num { color: #f78c6c; }
+  .cmt { color: #676e95; font-style: italic; } .fn { color: #82aaff; } .op { color: #89ddff; }
+
+  /* ---- Callouts ---- */
+  .callout {
+    border-left: 4px solid; padding: 10px 14px; margin: 14px 0;
+    border-radius: 0 6px 6px 0; font-size: 13px; page-break-inside: avoid;
+  }
+  .callout strong { display: block; margin-bottom: 3px; }
+  .cb { border-color: #0f3460; background: #eef2ff; }
+  .cr { border-color: #e94560; background: #fff5f5; }
+  .cg { border-color: #2ecc71; background: #f0fff4; }
+  .ca { border-color: #f39c12; background: #fffbeb; }
+
+  /* ---- Stats grid ---- */
+  .stats { display: flex; gap: 14px; margin: 14px 0; flex-wrap: wrap; }
+  .stat-card {
+    flex: 1; min-width: 110px; background: #f0f4ff; border: 1px solid #c5cae9;
+    border-radius: 8px; padding: 14px 16px; text-align: center; page-break-inside: avoid;
+  }
+  .stat-card .num  { font-size: 26px; font-weight: 700; color: #0f3460; }
+  .stat-card .lbl  { font-size: 11.5px; color: #666; margin-top: 2px; }
+  .stat-card.red   { background: #fff5f5; border-color: #e94560; }
+  .stat-card.red .num { color: #c62828; }
+  .stat-card.green { background: #f0fff4; border-color: #4caf50; }
+  .stat-card.green .num { color: #2e7d32; }
+  .stat-card.amber { background: #fffbeb; border-color: #f39c12; }
+  .stat-card.amber .num { color: #e65100; }
+
+  /* ---- Component pill badges ---- */
+  .comp { display: inline-block; padding: 2px 9px; border-radius: 4px; margin: 2px 2px; font-size: 11.5px; font-family: 'SF Mono', Consolas, monospace; }
+  .c-red { background: #fce4ec; border: 1px solid #e94560; color: #c62828; }
+  .c-amb { background: #fff8e1; border: 1px solid #f39c12; color: #e65100; }
+  .c-blu { background: #e3f2fd; border: 1px solid #2196f3; color: #1565c0; }
+  .c-grn { background: #e8f5e9; border: 1px solid #4caf50; color: #2e7d32; }
+  .c-pur { background: #f3e5f5; border: 1px solid #9c27b0; color: #6a1b9a; }
+  .c-gld { background: #fff8e1; border: 1px solid #ffc107; color: #8d6e00; }
+  .c-cyn { background: #e0f7fa; border: 1px solid #00bcd4; color: #006064; }
+  .c-nav { background: #e8eaf6; border: 1px solid #3f51b5; color: #1a237e; }
+
+  /* ---- Priority pill ---- */
+  .p0 { background: #e94560; color: #fff; padding: 1px 7px; border-radius: 3px; font-size: 11px; font-weight: 700; }
+  .p1 { background: #ff6b35; color: #fff; padding: 1px 7px; border-radius: 3px; font-size: 11px; font-weight: 700; }
+  .p2 { background: #f39c12; color: #fff; padding: 1px 7px; border-radius: 3px; font-size: 11px; font-weight: 700; }
+  .p3 { background: #95a5a6; color: #fff; padding: 1px 7px; border-radius: 3px; font-size: 11px; font-weight: 700; }
+
+  /* ---- Diagram box ---- */
+  .diagram {
+    background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px;
+    padding: 18px; margin: 14px 0; font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 11.5px; line-height: 1.85; page-break-inside: avoid;
+  }
+  .diagram .title { font-family: sans-serif; font-weight: 700; color: #0f3460; margin-bottom: 10px; font-size: 13.5px; }
+
+  /* ---- Hypothesis block ---- */
+  .hypothesis {
+    background: #1a1a2e; color: #e0e0e0; border-radius: 8px;
+    padding: 16px 20px; margin: 12px 0; font-size: 12px; line-height: 1.7;
+    font-family: 'SF Mono', 'Fira Code', Consolas, monospace; page-break-inside: avoid;
+  }
+  .hypothesis .hl-when  { color: #c792ea; font-weight: 700; }
+  .hypothesis .hl-given { color: #82aaff; font-weight: 700; }
+  .hypothesis .hl-expect { color: #c3e88d; font-weight: 700; }
+  .hypothesis .hl-val   { color: #89ddff; font-weight: 700; }
+  .hypothesis .hl-gap   { color: #f78c6c; font-weight: 700; }
+  .hypothesis .hl-comp  { color: #ffcb6b; }
+  .hypothesis .hl-ok    { color: #c3e88d; }
+  .hypothesis .hl-warn  { color: #f78c6c; }
+
+  /* ---- Lifecycle flow ---- */
+  .lifecycle {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 16px 0;
+  }
+  .lifecycle-step {
+    background: #f0f4ff; border: 1px solid #c5cae9; border-radius: 8px;
+    padding: 12px 14px; page-break-inside: avoid;
+  }
+  .lifecycle-step .step-num {
+    width: 24px; height: 24px; background: #0f3460; color: #fff;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; margin-bottom: 7px;
+  }
+  .lifecycle-step .step-title { font-size: 13px; font-weight: 700; color: #0f3460; margin-bottom: 4px; }
+  .lifecycle-step .step-desc  { font-size: 12px; color: #555; line-height: 1.5; }
+
+  /* ---- Chaos catalogue row colours ---- */
+  .chx-p0 td { background: #fff5f5 !important; }
+  .chx-p1 td { background: #fff8f0 !important; }
+
+  /* ---- Gap tag ---- */
+  .gap-tag {
+    display: inline-block; background: #e94560; color: #fff;
+    font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 3px;
+    margin-left: 6px; vertical-align: middle;
+  }
+
+  /* ---- Section divider ---- */
+  hr { border: none; border-top: 1px solid #e0e0e0; margin: 28px 0; }
+
+  /* ---- Page break ---- */
+  .page-break { page-break-before: always; }
+
+  /* ---- Footer ---- */
+  .footer {
+    margin-top: 44px; padding-top: 14px; border-top: 1px solid #dee2e6;
+    font-size: 11px; color: #999; text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ COVER -->
+<div class="cover">
+  <h1>Dependency Mapping Tool</h1>
+  <div class="subtitle">Business Case &amp; Product Document</div>
+  <div class="scope-badges">
+    <span class="badge badge-blue">Observability</span>
+    <span class="badge badge-red">Resiliency</span>
+    <span class="badge badge-green">Testing &amp; QA</span>
+    <span class="badge badge-pur">Chaos Engineering</span>
+  </div>
+  <div class="meta">
+    <span>Personal Assistant &mdash; AWS Serverless</span>
+    <span>|</span>
+    <span>March 2026</span>
+    <span>|</span>
+    <span>v1.1</span>
+    <span>|</span>
+    <span>Status: Draft for Review</span>
+  </div>
+</div>
+
+<!-- ============================================================ STATS -->
+<div class="stats">
+  <div class="stat-card"><div class="num">34</div><div class="lbl">Graph Nodes</div></div>
+  <div class="stat-card"><div class="num">71</div><div class="lbl">Relationships</div></div>
+  <div class="stat-card"><div class="num">10</div><div class="lbl">Lambda Functions</div></div>
+  <div class="stat-card"><div class="num">4</div><div class="lbl">Workflows</div></div>
+  <div class="stat-card red"><div class="num">1</div><div class="lbl">P0 SPOF (common-layer)</div></div>
+  <div class="stat-card amber"><div class="num">9</div><div class="lbl">Chaos Experiments</div></div>
+</div>
+
+<!-- ============================================================ TOC -->
+<div class="toc">
+  <h3>Table of Contents</h3>
+  <ol>
+    <li><a href="#s1">Executive Summary</a></li>
+    <li><a href="#s2">The Problem</a></li>
+    <li><a href="#s3">Why Existing Systems Don't Solve It</a></li>
+    <li><a href="#s4">The Solution — Dependency Mapping Tool</a></li>
+    <li><a href="#s5">Use Case 1 — Observability</a></li>
+    <li><a href="#s6">Use Case 2 — Resiliency</a></li>
+    <li><a href="#s7">Use Case 3 — Testing &amp; QA</a></li>
+    <li><a href="#s8">Use Case 4 — Chaos Engineering</a></li>
+    <li><a href="#s9">Architecture Overview</a></li>
+    <li><a href="#s10">Product Specification</a></li>
+    <li><a href="#s11">Value &amp; ROI</a></li>
+    <li><a href="#s12">Adoption Roadmap</a></li>
+  </ol>
+</div>
+
+<!-- ============================================================ S1 EXECUTIVE SUMMARY -->
+<h2 id="s1">1. Executive Summary</h2>
+<p>Modern cloud-native applications are composed of tens to hundreds of loosely coupled services, functions, queues, datastores, and third-party APIs. When something goes wrong — a cascading failure, a silent regression, a deployment that breaks a downstream consumer — the first and most expensive question engineers ask is: <strong>"What depends on what?"</strong></p>
+<p>The <strong>Dependency Mapping Tool</strong> addresses this gap by maintaining a continuously queryable, human- and machine-readable graph of every component in a system and the precise relationships between them. Built on Neo4j, it transforms static architecture diagrams into a live, structured model that can be interrogated at any depth.</p>
+<p>This document makes the business case for the tool and defines its product scope across four primary domains:</p>
+<ul>
+  <li><strong>Observability</strong> — accelerate root cause analysis by traversing the dependency graph from symptom to probable cause</li>
+  <li><strong>Resiliency</strong> — quantify the blast radius of any failure or change before and after it occurs</li>
+  <li><strong>Testing &amp; QA</strong> — derive targeted, evidence-based test plans from the actual dependency graph rather than tribal knowledge</li>
+  <li><strong>Chaos Engineering</strong> — systematically plan, prioritise, and execute fault injection experiments with graph-derived hypotheses</li>
+</ul>
+<div class="callout cb">
+  <strong>Core Value Proposition</strong>
+  The tool is not a monitoring platform, not a log aggregator, and not a test runner. It is the <em>connective tissue</em> that makes all of those tools smarter by providing the structural context they lack on their own.
+</div>
+
+<!-- ============================================================ S2 THE PROBLEM -->
+<h2 id="s2">2. The Problem</h2>
+
+<h3>2.1 Architecture Knowledge Lives in People's Heads</h3>
+<p>As systems grow, the authoritative map of "what talks to what" migrates from architecture diagrams into the institutional knowledge of senior engineers. Diagrams go stale within weeks of being drawn. New joiners spend significant onboarding time just learning which services they need to care about when they touch a specific component.</p>
+<div class="callout cr"><strong>Consequence</strong> Slow incident response, risky deployments, and knowledge silos.</div>
+
+<h3>2.2 Incidents Are Investigated Backwards</h3>
+<p>When an alert fires on <span class="ic">chat-message</span>, the on-call engineer must mentally reconstruct the dependency chain. Does it depend on <span class="ic">bedrock-service</span>? Was <span class="ic">common-layer</span> deployed recently? Without a structured graph, this takes 20–60+ minutes.</p>
+<p>In our architecture, <span class="ic">chat-message</span> has <strong>8 direct dependencies</strong> across DynamoDB tables, Bedrock models, the Knowledge Base, and the WebSocket API. The number of potential upstream causes for any single symptom is high.</p>
+<div class="callout cr"><strong>Consequence</strong> Mean Time to Identify (MTTI) inflates to 20–60+ minutes for non-trivial incidents.</div>
+
+<h3>2.3 Change Impact Is Guessed, Not Calculated</h3>
+<p>When <span class="ic">common-layer</span> is updated, the engineer must guess which functions are affected. When a DynamoDB table schema changes, which Lambdas read from it? The dependency map turns this into a deterministic query.</p>
+<div class="callout cr"><strong>Consequence</strong> Incomplete change reviews, missed regression testing, and production surprises.</div>
+
+<h3>2.4 Test Coverage Is Based on Intuition</h3>
+<p>Without a dependency graph, QA engineers cannot answer: <em>"Given that I changed X, which components are now at risk of breaking?"</em> Test suites end up either under-targeted (missing real regression paths) or over-broad (running the full suite for every change).</p>
+<div class="callout cr"><strong>Consequence</strong> Missed bugs in production or wasted CI/CD time running irrelevant tests.</div>
+
+<h3>2.5 Cascading Failures Are Not Understood Until They Happen</h3>
+<p>Without a pre-computed blast radius model, SREs cannot proactively answer: <em>"If the <span class="ic">connections</span> table is degraded, which workflows degrade with it?"</em></p>
+<div class="callout cr"><strong>Consequence</strong> Incident scope is always discovered reactively, not proactively.</div>
+
+<h3>2.6 Chaos Testing Is Ad-Hoc and Incomplete</h3>
+<p>Most teams select chaos experiment targets based on intuition or past incidents — not on structural analysis of the system's real risk profile. Without a dependency map, there is no objective way to identify the highest-blast-radius targets, generate pre-defined hypotheses, or track whether experiment coverage is complete.</p>
+<div class="callout cr"><strong>Consequence</strong> Chaos experiments miss the highest-risk paths; production failures reveal gaps that should have been caught.</div>
+
+<!-- ============================================================ S3 WHY EXISTING SYSTEMS DON'T SOLVE IT -->
+<h2 id="s3">3. Why Existing Systems Don't Solve It</h2>
+
+<table>
+  <tr><th>Tool</th><th>What It Does Well</th><th>What It Cannot Do</th><th>Gap</th></tr>
+  <tr>
+    <td><strong>CloudWatch / APM</strong></td>
+    <td>Metrics, log aggregation, alarms</td>
+    <td>Knows what is failing; cannot explain why across service boundaries</td>
+    <td>No topology awareness — cannot trace symptom to upstream cause</td>
+  </tr>
+  <tr>
+    <td><strong>AWS X-Ray / Tracing</strong></td>
+    <td>Latency profiling, request traces</td>
+    <td>Only captures paths that are currently exercised; cannot model untravelled paths</td>
+    <td>Reactive and request-scoped; cannot answer "what would break if X goes down?"</td>
+  </tr>
+  <tr>
+    <td><strong>Terraform / IaC</strong></td>
+    <td>Infrastructure provisioning state</td>
+    <td>No application-level dependencies; no relationship semantics; not queryable at runtime</td>
+    <td>Deployment tool, not a runtime dependency model</td>
+  </tr>
+  <tr>
+    <td><strong>Architecture Diagrams</strong></td>
+    <td>Visual overview at a point in time</td>
+    <td>Goes stale immediately; not machine-queryable; cannot be integrated into pipelines</td>
+    <td>A picture of architecture ≠ a model of architecture</td>
+  </tr>
+  <tr>
+    <td><strong>Service Mesh</strong></td>
+    <td>Network-layer HTTP/gRPC visibility</td>
+    <td>Cannot model event-driven, async, serverless dependencies (SQS, EventBridge, Lambda layers)</td>
+    <td>Irrelevant for serverless architectures where "dependencies" are not network connections</td>
+  </tr>
+</table>
+
+<div class="callout cb">
+  <strong>Key Insight</strong>
+  In a serverless architecture, most dependencies are event-driven and infrastructure-mediated — not network connections. A service mesh, tracing tool, or monitoring platform cannot observe them. Only a pre-modelled, queryable topology graph can.
+</div>
+
+<!-- ============================================================ S4 THE SOLUTION -->
+<h2 id="s4">4. The Solution — Dependency Mapping Tool</h2>
+
+<h3>4.1 Core Concept</h3>
+<p>The tool represents the entire system as a <strong>directed property graph</strong> stored in Neo4j:</p>
+<ul>
+  <li><strong>Nodes</strong> — Lambda functions, DynamoDB tables, S3 buckets, APIs, AI models, queues, schedulers, shared layers</li>
+  <li><strong>Edges</strong> — precise typed relationships: <span class="ic">READS_FROM</span>, <span class="ic">WRITES_TO</span>, <span class="ic">TRIGGERS</span>, <span class="ic">USES_LAYER</span>, <span class="ic">STREAMS_FROM</span>, <span class="ic">ROUTES_TO</span>, <span class="ic">PART_OF</span></li>
+  <li><strong>Properties</strong> — operation type, IAM action, data fields, conditions, semantic descriptions</li>
+  <li><strong>Workflow nodes</strong> — group components into end-to-end data flows (Chat, RAG, Document Upload, Task Scheduling)</li>
+</ul>
+
+<h3>4.2 Two Data Sources, One Intelligence Layer</h3>
+<div class="diagram">
+  <div class="title">System Architecture</div>
+<span class="c-blu comp">Neo4j Graph (topology)</span>  +  <span class="c-pur comp">DynamoDB Event Store (timeline)</span>
+                        ↓
+         <span class="c-grn comp">Correlation Service</span>
+  (proximity × recency × event_type × severity)
+                        ↓
+    <span class="c-red comp">Ranked Probable Causes</span>  +  <span class="c-amb comp">Blast Radius</span>  +  <span class="c-nav comp">Test Scope</span>  +  <span class="c-pur comp">Chaos Hypotheses</span>
+</div>
+
+<!-- ============================================================ S5 OBSERVABILITY -->
+<div class="page-break"></div>
+<h2 id="s5">5. Use Case 1 — Observability</h2>
+
+<h3>5.1 Root Cause Analysis Flow</h3>
+<p>When an alert fires on <span class="ic">chat-message</span>, the tool traverses the dependency graph upstream to find probable causes correlated with recent events:</p>
+<pre>
+1.  Alert fires: chat-message error rate &gt; 5%
+2.  Call: GET /api/observability/root-cause/chat-message
+3.  Graph traversal: upstream dependencies up to depth 3
+    → connections (1 hop), conversations (1 hop), messages (1 hop)
+    → common-layer (1 hop), bedrock nova-micro (1 hop)
+    → cognito (2 hops via authorizer), knowledge-base (1 hop)
+4.  DynamoDB queried: events on each dependency in last 24h
+5.  Scoring: proximity × recency × type_multiplier × severity_multiplier
+6.  Result: "common-layer deployment T-2m → score 0.87 → PROBABLE CAUSE"
+</pre>
+<div class="stats">
+  <div class="stat-card red"><div class="num">45 min</div><div class="lbl">MTTI without tool</div></div>
+  <div class="stat-card green"><div class="num">5 min</div><div class="lbl">MTTI with tool</div></div>
+  <div class="stat-card"><div class="num">-89%</div><div class="lbl">Reduction in MTTI</div></div>
+</div>
+
+<h3>5.2 Enriched Graph — Live Health Overlay</h3>
+<table>
+  <tr><th>Node</th><th>Status</th><th>Last Event</th><th>Source</th></tr>
+  <tr><td><span class="ic">chat-message</span></td><td>🔴 Critical</td><td>Alarm 30s ago</td><td>CloudWatch</td></tr>
+  <tr><td><span class="ic">common-layer</span></td><td>🟡 Warning</td><td>Deployment 2m ago</td><td>GitHub Actions</td></tr>
+  <tr><td><span class="ic">connections</span></td><td>🟢 Healthy</td><td>—</td><td>—</td></tr>
+  <tr><td><span class="ic">bedrock nova-micro</span></td><td>🟢 Healthy</td><td>—</td><td>—</td></tr>
+  <tr><td><span class="ic">messages</span></td><td>🟢 Healthy</td><td>—</td><td>—</td></tr>
+</table>
+
+<h3>5.3 Relevance Scoring</h3>
+<pre>score = proximity_score × recency_score × type_multiplier × severity_multiplier</pre>
+<table>
+  <tr><th>Factor</th><th>Range</th><th>Detail</th></tr>
+  <tr><td>Proximity</td><td>0.5 – 1.0</td><td>1.0 at 1 hop, decays with graph distance</td></tr>
+  <tr><td>Recency</td><td>0.1 – 1.0</td><td>Linear decay over configurable window (default 24h)</td></tr>
+  <tr><td>Event type</td><td>0.5 – 1.0</td><td>deployment=1.0, change=0.95, anomaly=0.85, alarm=0.8</td></tr>
+  <tr><td>Severity</td><td>0.5 – 1.0</td><td>critical=1.0, warning=0.8, info=0.5</td></tr>
+</table>
+<p>Events with <span class="ic">score ≥ 0.6</span> are promoted to <strong>probable_causes</strong>. A causal floor ensures deployments and config changes are never buried below low-severity alarms.</p>
+
+<h3>5.4 Observability Capabilities Summary</h3>
+<table>
+  <tr><th>Capability</th><th>Description</th></tr>
+  <tr><td>Root cause traversal</td><td>Traces from any symptom upstream through the dependency graph</td></tr>
+  <tr><td>Ranked probable causes</td><td>Events scored by proximity, recency, type, and severity</td></tr>
+  <tr><td>Enriched architecture graph</td><td>Live health status overlaid on topology</td></tr>
+  <tr><td>Event timeline</td><td>Queryable stream of deployments, changes, alarms, anomalies</td></tr>
+  <tr><td>Active alarm view</td><td>All currently open alarms across the system</td></tr>
+  <tr><td>Component event history</td><td>Per-component audit trail of all events</td></tr>
+  <tr><td>Correlation API</td><td>REST API for integration with alerting and on-call pipelines</td></tr>
+</table>
+
+<!-- ============================================================ S6 RESILIENCY -->
+<div class="page-break"></div>
+<h2 id="s6">6. Use Case 2 — Resiliency</h2>
+
+<h3>6.1 Blast Radius Calculation</h3>
+<p>The impact analysis endpoint computes full downstream blast radius from any component. Example for <span class="ic">common-layer</span>:</p>
+<pre>
+GET /api/observability/impact/common-layer
+{
+  "component": "common-layer",
+  "blast_radius": {
+    "direct_consumers": [
+      "chat-message", "chat-connect", "chat-disconnect", "authorizer",
+      "api-conversations", "api-tasks", "api-documents", "api-users",
+      "task-executor", "kb-sync"
+    ],
+    "affected_workflows": [
+      "Chat Flow", "RAG Flow", "Document Upload Flow", "Task Scheduling Flow"
+    ],
+    "downstream_depth": 3,
+    "active_alarms_on_consumers": []
+  }
+}
+</pre>
+
+<h3>6.2 Single Points of Failure — Derived from the Graph</h3>
+<table>
+  <tr><th>Component</th><th>Dependency Count</th><th>Risk Level</th><th>Action</th></tr>
+  <tr><td><span class="ic">common-layer</span></td><td>10</td><td>🔴 Critical SPOF</td><td>Canary deployments + rollback plan mandatory</td></tr>
+  <tr><td><span class="ic">conversations</span> table</td><td>4</td><td>🟡 Medium</td><td>PITR enabled; monitor read/write capacity</td></tr>
+  <tr><td><span class="ic">messages</span> table</td><td>3</td><td>🟡 Medium</td><td>PITR enabled; monitor query latency</td></tr>
+  <tr><td><span class="ic">connections</span> table</td><td>3</td><td>🟡 Medium</td><td>TTL audit; monitor PutItem failures</td></tr>
+</table>
+
+<h3>6.3 Workflow Resilience Scoring</h3>
+<table>
+  <tr><th>Workflow</th><th>Components</th><th>SPOFs</th><th>Resilience</th></tr>
+  <tr><td>Chat Flow</td><td>9</td><td>3 (layer, connections, messages)</td><td>🔴 Low</td></tr>
+  <tr><td>RAG Flow</td><td>5</td><td>2 (layer, knowledge-base)</td><td>🟡 Medium</td></tr>
+  <tr><td>Document Upload Flow</td><td>9</td><td>2 (layer, SQS)</td><td>🟡 Medium</td></tr>
+  <tr><td>Task Scheduling Flow</td><td>7</td><td>2 (layer, DynamoDB tasks)</td><td>🟡 Medium</td></tr>
+</table>
+
+<h3>6.4 Change Risk Classification</h3>
+<table>
+  <tr><th>Component Being Deployed</th><th>Blast Radius</th><th>Risk</th><th>Required Process</th></tr>
+  <tr><td><span class="ic">common-layer</span></td><td>All 10 functions, 4 workflows</td><td>🔴 High</td><td>Canary + rollback plan + change freeze window</td></tr>
+  <tr><td><span class="ic">chat-message</span></td><td>Chat Flow, RAG Flow</td><td>🟡 Medium</td><td>Staged rollout + monitoring during deploy</td></tr>
+  <tr><td><span class="ic">api-documents</span></td><td>Document Upload only</td><td>🟢 Low</td><td>Self-service deployment; blue/green optional</td></tr>
+  <tr><td><span class="ic">task-executor</span></td><td>Task Scheduling only</td><td>🟢 Low</td><td>Self-service; verify DLQ path post-deploy</td></tr>
+</table>
+
+<!-- ============================================================ S7 TESTING & QA -->
+<div class="page-break"></div>
+<h2 id="s7">7. Use Case 3 — Testing &amp; QA</h2>
+
+<h3>7.1 Change-Scoped Test Plans</h3>
+<p>Given a changed component, the tool derives the exact minimum test scope by querying downstream consumers:</p>
+<div class="callout cb">
+  <strong>Scenario: Developer changes bedrock_service.py in common-layer</strong>
+  <ul style="margin-top:6px;">
+    <li>🔴 <strong>HIGH</strong> — chat-message E2E tests (1 hop, uses bedrock_service)</li>
+    <li>🔴 <strong>HIGH</strong> — task-executor integration tests (1 hop, uses bedrock_service)</li>
+    <li>🔴 <strong>HIGH</strong> — RAG flow tests (bedrock_service in retrieval path)</li>
+    <li>🟡 <strong>MEDIUM</strong> — api-conversations smoke test (reads messages written by chat-message)</li>
+    <li>🟢 <strong>LOW</strong> — api-documents, api-tasks, api-users (don't use bedrock_service)</li>
+  </ul>
+</div>
+
+<h3>7.2 Regression Risk Scoring by Hop Distance</h3>
+<table>
+  <tr><th>Test Case</th><th>Changed: common-layer</th><th>Changed: api-documents</th></tr>
+  <tr><td>chat-message E2E</td><td>🔴 CRITICAL (1 hop)</td><td>🟢 LOW (3 hops)</td></tr>
+  <tr><td>RAG flow E2E</td><td>🔴 CRITICAL (1 hop)</td><td>🟢 LOW (3 hops)</td></tr>
+  <tr><td>Document upload E2E</td><td>🔴 CRITICAL (1 hop)</td><td>🔴 CRITICAL (direct)</td></tr>
+  <tr><td>Task scheduler E2E</td><td>🔴 CRITICAL (1 hop)</td><td>🟢 LOW (unrelated)</td></tr>
+  <tr><td>Authorizer unit test</td><td>🔴 CRITICAL (1 hop)</td><td>🟢 LOW</td></tr>
+</table>
+
+<h3>7.3 E2E Test Paths from Workflow Nodes</h3>
+<p><strong>Chat Flow (9 components, 10 steps):</strong></p>
+<pre>
+User → Cognito (JWT) → WebSocket API → authorizer →
+chat-connect → connections table → chat-message →
+conversations table → messages table →
+bedrock nova-micro → WebSocket API (response stream)
+</pre>
+<p><strong>Document Upload Flow (9 components, 7 steps):</strong></p>
+<pre>
+User → REST API → api-documents → S3 (presigned URL) →
+S3 (upload) → SQS → kb-sync → Bedrock Knowledge Base →
+documents table (status update)
++ DLQ path (SQS → doc-processing-dlq) as negative test case
+</pre>
+
+<h3>7.4 Testing Capabilities Summary</h3>
+<table>
+  <tr><th>Capability</th><th>Description</th></tr>
+  <tr><td>Change-scoped test planning</td><td>Derive minimum test scope from the changed component's dependency subgraph</td></tr>
+  <tr><td>Integration test topology</td><td>Complete interface list for any component from its direct edges</td></tr>
+  <tr><td>E2E path generation</td><td>Workflow nodes define complete test paths including edge cases</td></tr>
+  <tr><td>Regression risk scoring</td><td>Rank test cases by proximity to the changed component</td></tr>
+  <tr><td>Contract test seeding</td><td>Edge properties define and validate interface contracts</td></tr>
+  <tr><td>Mock boundary planning</td><td>Direct dependencies = mock boundaries for unit/integration tests</td></tr>
+</table>
+
+<div class="stats">
+  <div class="stat-card red"><div class="num">12 min</div><div class="lbl">CI runtime (full suite)</div></div>
+  <div class="stat-card green"><div class="num">4 min</div><div class="lbl">CI runtime (scoped)</div></div>
+  <div class="stat-card"><div class="num">-67%</div><div class="lbl">CI time saved per PR</div></div>
+  <div class="stat-card"><div class="num">-96%</div><div class="lbl">Time to generate test plan</div></div>
+</div>
+
+<!-- ============================================================ S8 CHAOS ENGINEERING -->
+<div class="page-break"></div>
+<h2 id="s8">8. Use Case 4 — Chaos Engineering</h2>
+
+<h3>8.1 Why Chaos Testing Without a Dependency Map Fails</h3>
+<p>Chaos engineering validates that a system degrades gracefully, recovers correctly, and that monitoring detects the right things. Most teams practise it poorly because they lack the structural foundation to do it intelligently.</p>
+<table>
+  <tr><th>Problem (without dependency map)</th><th>Consequence</th></tr>
+  <tr><td>Fault targets chosen randomly or by intuition</td><td>Low-value experiments; highest-risk paths are missed</td></tr>
+  <tr><td>No pre-experiment hypothesis</td><td>Cannot determine whether the system behaved correctly or not</td></tr>
+  <tr><td>Unknown blast radius before fault injection</td><td>Unintended collateral damage to unrelated systems</td></tr>
+  <tr><td>No structured recovery validation</td><td>Pass/fail is subjective; cannot compare against expected behaviour</td></tr>
+  <tr><td>No living catalogue</td><td>Same failures tested repeatedly; untested paths accumulate silently</td></tr>
+  <tr><td>No traceability to architecture changes</td><td>Chaos catalogue goes stale after every architecture change</td></tr>
+</table>
+<div class="callout cg">
+  <strong>The Dependency Map Solves All Six Problems</strong>
+  It provides the structural ground truth from which experiments can be derived systematically — with pre-defined hypotheses, scoped blast radii, and expected outcomes — before a single fault is injected.
+</div>
+
+<h3>8.2 The Graph-Driven Chaos Engineering Lifecycle</h3>
+<div class="lifecycle">
+  <div class="lifecycle-step">
+    <div class="step-num">1</div>
+    <div class="step-title">IDENTIFY</div>
+    <div class="step-desc">Query graph for experiment candidates: SPOFs, async paths, DLQ gaps, shared layers, workflow chokepoints</div>
+  </div>
+  <div class="lifecycle-step">
+    <div class="step-num">2</div>
+    <div class="step-title">PRIORITISE</div>
+    <div class="step-desc">Score targets: blast radius × workflow criticality × test coverage gap</div>
+  </div>
+  <div class="lifecycle-step">
+    <div class="step-num">3</div>
+    <div class="step-title">HYPOTHESISE</div>
+    <div class="step-desc">Pre-define expected blast radius, graceful degradation, detection requirements, recovery behaviour</div>
+  </div>
+  <div class="lifecycle-step">
+    <div class="step-num">4</div>
+    <div class="step-title">EXECUTE</div>
+    <div class="step-desc">Inject fault via simulate_fault.py or real fault injection; record event to event store</div>
+  </div>
+  <div class="lifecycle-step">
+    <div class="step-num">5</div>
+    <div class="step-title">VALIDATE</div>
+    <div class="step-desc">Compare actual behaviour vs. graph-predicted hypothesis; score with validation scorecard</div>
+  </div>
+  <div class="lifecycle-step">
+    <div class="step-num">6</div>
+    <div class="step-title">EVOLVE</div>
+    <div class="step-desc">Re-run graph queries after architecture changes to surface new experiment candidates automatically</div>
+  </div>
+</div>
+
+<h3>8.3 Experiment Candidate Identification — Four Query Patterns</h3>
+
+<h4>Pattern A — Single Points of Failure (High In-degree Nodes)</h4>
+<pre>
+MATCH (n)&lt;-[r]-(consumer)
+WHERE NOT n:Workflow
+RETURN n.name AS component, labels(n)[0] AS type,
+       count(consumer) AS consumer_count,
+       collect(consumer.name) AS consumers
+ORDER BY consumer_count DESC
+</pre>
+<table>
+  <tr><th>Component</th><th>Consumer Count</th><th>Consumers</th><th>Priority</th></tr>
+  <tr class="chx-p0">
+    <td><span class="ic">common-layer</span></td><td>10</td>
+    <td>All 10 Lambda functions</td><td><span class="p0">P0</span></td>
+  </tr>
+  <tr><td><span class="ic">conversations</span> table</td><td>4</td><td>chat-message, api-conversations, api-users, api-tasks (prefs)</td><td><span class="p1">P1</span></td></tr>
+  <tr><td><span class="ic">connections</span> table</td><td>3</td><td>chat-connect, chat-disconnect, chat-message</td><td><span class="p2">P2</span></td></tr>
+  <tr><td><span class="ic">messages</span> table</td><td>3</td><td>chat-message, api-conversations</td><td><span class="p2">P2</span></td></tr>
+  <tr><td><span class="ic">bedrock nova-micro</span></td><td>2</td><td>chat-message, task-executor</td><td><span class="p2">P2</span></td></tr>
+</table>
+
+<h4>Pattern B — Async Paths Without Dead Letter Queues</h4>
+<pre>
+MATCH (source)-[:TRIGGERS]-&gt;(target)
+WHERE NOT (source)-[:FORWARDS_TO]-&gt;(:Queue)
+RETURN source.name, target.name, labels(source)[0] AS type
+</pre>
+<table>
+  <tr><th>Async Trigger</th><th>Target</th><th>DLQ Present</th><th>Risk</th></tr>
+  <tr><td><span class="ic">S3 Documents</span> → SQS</td><td>doc-processing queue</td><td>✅ Yes</td><td>🟢 Covered</td></tr>
+  <tr class="chx-p0">
+    <td><span class="ic">EventBridge Scheduler</span> → Lambda <span class="gap-tag">GAP</span></td>
+    <td>task-executor (direct invoke)</td>
+    <td>❌ No DLQ</td>
+    <td>🔴 Silent failure risk</td>
+  </tr>
+  <tr><td><span class="ic">SQS</span> → kb-sync</td><td>kb-sync Lambda</td><td>✅ (after 3 retries)</td><td>🟡 Partial</td></tr>
+</table>
+
+<h4>Pattern C — Shared Layer Fan-Out</h4>
+<pre>
+MATCH (layer:Layer)&lt;-[:USES_LAYER]-(consumer:Lambda)
+RETURN layer.name, collect(consumer.name) AS consumers, count(consumer) AS fan_out
+</pre>
+<p><strong>Result:</strong> <span class="ic">common-layer</span> has fan-out of <strong>10</strong> — a corrupt layer deployment takes down every Lambda function simultaneously. This is the highest-impact experiment target in the system.</p>
+
+<h4>Pattern D — Workflow Chokepoints</h4>
+<table>
+  <tr><th>Workflow</th><th>Chokepoint</th><th>Downstream Connections</th><th>Why Critical</th></tr>
+  <tr><td>Chat Flow</td><td><span class="ic">chat-message</span></td><td>8</td><td>Orchestrator for entire real-time path</td></tr>
+  <tr><td>RAG Flow</td><td><span class="ic">chat-message</span></td><td>8</td><td>Orchestrates knowledge base retrieval</td></tr>
+  <tr><td>Document Upload Flow</td><td><span class="ic">kb-sync</span></td><td>3</td><td>Sole path to Knowledge Base ingestion</td></tr>
+  <tr><td>Task Scheduling Flow</td><td><span class="ic">task-executor</span></td><td>4</td><td>Sole executor of all scheduled actions</td></tr>
+</table>
+
+<h3>8.4 Experiment Priority Matrix</h3>
+<pre>chaos_priority_score = blast_radius_score × (1 − existing_test_coverage) × workflow_criticality</pre>
+<table>
+  <tr><th>Experiment</th><th>Blast Radius</th><th>Coverage Gap</th><th>Score</th><th>Order</th></tr>
+  <tr class="chx-p0">
+    <td><span class="ic">common-layer</span> corrupt deployment</td><td>10/10</td><td>High</td><td>🔴 9.5/10</td><td><strong>#1</strong></td>
+  </tr>
+  <tr class="chx-p1">
+    <td><span class="ic">task-executor</span> silent fail (no DLQ)</td><td>4/10</td><td>High</td><td>🔴 7.5/10</td><td><strong>#2</strong></td>
+  </tr>
+  <tr>
+    <td><span class="ic">connections</span> table unavailable</td><td>3/10</td><td>Medium</td><td>🟡 6.0/10</td><td><strong>#3</strong></td>
+  </tr>
+  <tr>
+    <td><span class="ic">WebSocket API</span> mid-stream disconnect</td><td>1/10</td><td>High</td><td>🟡 5.0/10</td><td><strong>#4</strong></td>
+  </tr>
+  <tr>
+    <td><span class="ic">S3 Documents</span> upload fails</td><td>3/10</td><td>Medium</td><td>🟡 4.5/10</td><td><strong>#5</strong></td>
+  </tr>
+  <tr>
+    <td><span class="ic">bedrock nova-micro</span> throttled</td><td>2/10</td><td>Low</td><td>🟢 3.0/10</td><td><strong>#6</strong></td>
+  </tr>
+</table>
+
+<h3>8.5 Graph-Generated Experiment Hypotheses</h3>
+<p>For each experiment, the graph generates a structured hypothesis from the component's edges and downstream consumers. This is the most critical step — without a pre-defined hypothesis, chaos testing is just breaking things.</p>
+
+<h4>Experiment 1 — common-layer Corrupt Deployment</h4>
+<div class="hypothesis">
+<span class="hl-when">WHEN</span>   A corrupt Lambda layer version is deployed for <span class="hl-comp">common-layer</span>
+<span class="hl-given">GIVEN</span>  <span class="hl-comp">common-layer</span> is used by 10 Lambda functions:
+       [authorizer, chat-connect, chat-disconnect, chat-message,
+        api-conversations, api-tasks, api-documents, api-users,
+        task-executor, kb-sync]
+       and all 4 workflows depend on these functions
+
+<span class="hl-expect">EXPECT</span> [Immediate blast radius]
+         All Lambda invocations fail with Runtime.ImportModuleError
+         Chat Flow: users cannot send messages → WebSocket returns 500
+         REST API: all endpoints return 502
+         Task Scheduling: scheduled tasks fail silently <span class="hl-warn">(no DLQ)</span>
+
+       [Graceful degradation — SHOULD remain available]
+         CloudFront continues serving static frontend ✅
+         Cognito continues issuing tokens ✅
+         DynamoDB tables intact — no data loss ✅
+
+       [Detection requirement — MUST fire within 2 minutes]
+         CloudWatch: chat-message error rate > 0%
+         CloudWatch: authorizer error rate > 0%
+         On-call alert via PagerDuty / alerting tool
+
+       [Recovery behaviour]
+         Roll back common-layer → all functions restored
+         In-flight WebSocket connections must reconnect
+         <span class="hl-warn">Missed scheduled tasks are LOST (no catch-up mechanism)</span>
+
+<span class="hl-val">VALIDATES</span>
+  1. Monitoring detects failure within SLO window
+  2. Root cause API returns layer deployment as probable cause (score ≥ 0.85)
+  3. Blast radius matches graph prediction (all 4 workflows degraded)
+  4. Static frontend and auth remain available
+
+<span class="hl-gap">GAPS SURFACED</span>
+  ❌ Scheduled tasks missed during outage are lost permanently
+  ❌ No catch-up / at-least-once delivery for EventBridge → task-executor
+  RECOMMEND: Add Lambda on-failure destination (SQS DLQ) for task-executor
+</div>
+
+<h4>Experiment 2 — connections Table Unavailable</h4>
+<div class="hypothesis">
+<span class="hl-when">WHEN</span>   connections DynamoDB table returns ProvisionedThroughputExceededException
+<span class="hl-given">GIVEN</span>  <span class="hl-comp">connections</span> is read by: chat-message (GetItem)
+       written by: chat-connect (PutItem), chat-disconnect (DeleteItem)
+       participates in: Chat Flow (step 7)
+
+<span class="hl-expect">EXPECT</span> [Immediate blast radius]
+         New WebSocket connections: chat-connect PutItem fails → not registered
+         Existing connections: chat-message cannot resolve userId → 500 on sendMessage
+         <span class="hl-warn">Chat Flow broken for ALL users (existing + new)</span>
+
+       [Graceful degradation — SHOULD remain available]
+         REST API (api-conversations, api-tasks, api-documents, api-users) ✅
+         Task Scheduling Flow ✅
+         Document Upload Flow ✅
+
+       [Detection]
+         CloudWatch: connections table write/read throttling alarm
+         CloudWatch: chat-message error rate alarm
+
+<span class="hl-val">VALIDATES</span>
+  1. REST API isolated from WebSocket failure (correct architecture)
+  2. DynamoDB alarm fires before chat-message alarm (upstream-first detection)
+  3. Graceful WebSocket error returned (not silent hang)
+</div>
+
+<h4>Experiment 3 — task-executor Silent Failure (No DLQ Path)</h4>
+<div class="hypothesis">
+<span class="hl-when">WHEN</span>   task-executor Lambda throws unhandled exception on EventBridge invocation
+<span class="hl-given">GIVEN</span>  EventBridge Scheduler → task-executor is a direct Lambda invocation
+       There is <span class="hl-warn">NO dead letter queue on this path</span>
+
+<span class="hl-expect">EXPECT</span> [Blast radius]
+         Scheduled task does not execute
+         tasks table status remains stuck at "in_progress" or "pending"
+         <span class="hl-warn">User receives NO notification of failure</span>
+         Email is not sent via SES
+
+       [Detection — CURRENTLY MISSING ❌]
+         No alarm currently covers task-executor failure rate
+         <span class="hl-warn">Silent failures are possible with zero visibility</span>
+
+<span class="hl-val">VALIDATES</span>
+  1. Whether EventBridge retries on failure (default: 0 retries — verify)
+  2. Whether task status transitions to "failed" on exception
+  3. Whether CloudWatch catches error without a dedicated alarm
+
+<span class="hl-gap">GAPS SURFACED</span>
+  ❌ No DLQ or retry on EventBridge → task-executor path
+  ❌ No user-facing failure notification for task execution errors
+  ❌ No CloudWatch alarm on task-executor error rate
+  RECOMMEND: Add Lambda on-failure destination → SQS DLQ
+             Add CloudWatch alarm: task-executor Errors metric
+             Add SES notification on task failure
+</div>
+
+<h3>8.6 Event Store Integration — Self-Validating Experiments</h3>
+<p>Each chaos experiment is recorded to the event store. This makes experiments <strong>self-validating</strong> — the root cause analysis tool is tested at the same time as the system's resilience:</p>
+<pre>
+<span class="cmt">// 1. Record the fault injection BEFORE injecting</span>
+POST /api/events/record
+{ "component": "common-layer", "event_type": "chaos-experiment",
+  "title": "Chaos: common-layer corrupt deployment",
+  "severity": "critical", "source": "chaos-team",
+  "metadata": { "experiment_id": "CHX-001",
+    "blast_radius_predicted": ["chat-message", "authorizer", ...all 10] } }
+
+<span class="cmt">// 2. Inject fault, observe alarms — record each as an event</span>
+POST /api/events/record  { "event_type": "alarm", "component": "chat-message", ... }
+
+<span class="cmt">// 3. Post-experiment: validate root cause tool accuracy</span>
+GET /api/observability/root-cause/chat-message
+<span class="cmt">// Expected: common-layer chaos-experiment returned as probable_cause, score ≥ 0.85</span>
+</pre>
+
+<h3>8.7 Hypothesis Validation Scorecard</h3>
+<table>
+  <tr><th>Validation Check</th><th class="center">Exp 1</th><th class="center">Exp 2</th><th class="center">Exp 3</th></tr>
+  <tr><td>Blast radius matched graph prediction</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td></tr>
+  <tr><td>Monitoring detected failure within SLO</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td></tr>
+  <tr><td>Root cause API returned correct cause</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td></tr>
+  <tr><td>Graceful degradation behaviour confirmed</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td></tr>
+  <tr><td>Recovery time within SLO</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td></tr>
+  <tr><td>No data loss confirmed</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td></tr>
+  <tr><td>Architectural gaps discovered and documented</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td><td class="center">✅ / ❌</td></tr>
+</table>
+<div class="callout ca"><strong>Threshold</strong> A score of &lt; 5/7 means the system has an unresolved gap — the experiment stays active in the catalogue until addressed.</div>
+
+<h3>8.8 Living Chaos Catalogue</h3>
+<table>
+  <tr><th>ID</th><th>Target Component</th><th>Fault Type</th><th>Priority</th><th>Status</th></tr>
+  <tr class="chx-p0"><td>CHX-001</td><td><span class="ic">common-layer</span></td><td>Corrupt deployment</td><td><span class="p0">P0</span></td><td>🔲 Not run</td></tr>
+  <tr class="chx-p1"><td>CHX-002</td><td><span class="ic">task-executor</span></td><td>Lambda exception (no DLQ)</td><td><span class="p1">P1</span></td><td>🔲 Not run</td></tr>
+  <tr class="chx-p1"><td>CHX-003</td><td><span class="ic">Cognito User Pool</span></td><td>Token validation failure</td><td><span class="p1">P1</span></td><td>🔲 Not run</td></tr>
+  <tr><td>CHX-004</td><td><span class="ic">connections table</span></td><td>DynamoDB unavailable</td><td><span class="p2">P2</span></td><td>🔲 Not run</td></tr>
+  <tr><td>CHX-005</td><td><span class="ic">WebSocket API</span></td><td>Mid-stream disconnect</td><td><span class="p2">P2</span></td><td>🔲 Not run</td></tr>
+  <tr><td>CHX-006</td><td><span class="ic">SQS doc-processing</span></td><td>Queue purged</td><td><span class="p2">P2</span></td><td>🔲 Not run</td></tr>
+  <tr><td>CHX-007</td><td><span class="ic">bedrock nova-micro</span></td><td>API throttled</td><td><span class="p2">P2</span></td><td>🔲 Not run</td></tr>
+  <tr><td>CHX-008</td><td><span class="ic">knowledge-base</span></td><td>Retrieve API failure</td><td><span class="p3">P3</span></td><td>🔲 Not run</td></tr>
+  <tr><td>CHX-009</td><td><span class="ic">SES email service</span></td><td>SendEmail denied</td><td><span class="p3">P3</span></td><td>🔲 Not run</td></tr>
+</table>
+<div class="callout cb">
+  <strong>How the Catalogue Stays Current</strong>
+  When the architecture changes: developer updates <span class="ic">architecture_graph.cypher</span> in the same PR → graph reloaded → SPOF and chokepoint queries re-run → new candidates surface automatically → blast radius scores update. The catalogue evolves with the system.
+</div>
+
+<h3>8.9 Chaos Engineering Capabilities Summary</h3>
+<table>
+  <tr><th>Capability</th><th>Description</th></tr>
+  <tr><td>SPOF-based experiment discovery</td><td>Auto-identifies highest-blast-radius targets via graph in-degree queries</td></tr>
+  <tr><td>Chokepoint identification</td><td>Finds the single component whose failure breaks the most workflow steps</td></tr>
+  <tr><td>Async DLQ gap discovery</td><td>Surfaces async paths without DLQs — highest risk of silent data loss</td></tr>
+  <tr><td>Structured hypothesis generation</td><td>Pre-defines expected blast radius, detection requirements, recovery from graph properties</td></tr>
+  <tr><td>Experiment prioritisation</td><td>Scores candidates: blast radius × coverage gap × workflow criticality</td></tr>
+  <tr><td>Event store integration</td><td>Records fault injection; validates root cause tool accuracy during experiments</td></tr>
+  <tr><td>Hypothesis scorecard</td><td>Post-experiment validation of predicted vs. actual behaviour (7-point score)</td></tr>
+  <tr><td>Living chaos catalogue</td><td>Auto-updated as architecture changes; experiments never go stale</td></tr>
+  <tr><td>Architectural gap surfacing</td><td>Every experiment generates actionable improvements (missing DLQs, missing alarms, etc.)</td></tr>
+</table>
+
+<div class="stats">
+  <div class="stat-card red"><div class="num">4–8 hr</div><div class="lbl">Experiment planning without tool</div></div>
+  <div class="stat-card green"><div class="num">30 min</div><div class="lbl">Experiment planning with tool</div></div>
+  <div class="stat-card"><div class="num">-94%</div><div class="lbl">Planning time reduction</div></div>
+  <div class="stat-card amber"><div class="num">2–4</div><div class="lbl">Arch gaps per experiment</div></div>
+</div>
+
+<!-- ============================================================ S9 ARCHITECTURE -->
+<div class="page-break"></div>
+<h2 id="s9">9. Architecture Overview</h2>
+
+<h3>9.1 System Components</h3>
+<div class="diagram">
+  <div class="title">Dependency Mapping Tool — Architecture</div>
+  <span class="c-pur comp">Neo4j Graph</span>         <span class="c-blu comp">DynamoDB Event Store</span>
+  (topology)                  (timeline)
+       └──────────────┬──────────────┘
+                      ↓
+          <span class="c-grn comp">FastAPI Backend</span>
+          /api/graph/*  /api/events/*  /api/observability/*
+                      ↓
+    ┌─────────────────┼─────────────────┐
+    ↓                 ↓                 ↓
+<span class="c-nav comp">Web UI (D3.js)</span>     <span class="c-amb comp">CLI (Click)</span>     <span class="c-cyn comp">REST API</span>
+</div>
+
+<h3>9.2 Data Sources</h3>
+<table>
+  <tr><th>Source</th><th>What It Provides</th><th>Status</th></tr>
+  <tr><td><span class="ic">architecture_graph.cypher</span></td><td>Version-controlled topology — nodes, edges, properties</td><td>✅ Current</td></tr>
+  <tr><td>DynamoDB Events Table</td><td>Real-time stream: deployments, config changes, alarms, anomalies</td><td>✅ Current</td></tr>
+  <tr><td>AWS CloudWatch (EventBridge)</td><td>Automated alarm ingestion</td><td>🔲 Planned</td></tr>
+  <tr><td>CI/CD Pipeline</td><td>Automatic deployment event recording on merge</td><td>🔲 Planned</td></tr>
+</table>
+
+<h3>9.3 Graph Schema Summary</h3>
+<p><strong>Node Types:</strong>
+  <span class="comp c-nav">User</span> <span class="comp c-blu">Frontend</span> <span class="comp c-blu">CDN</span>
+  <span class="comp c-grn">Bucket</span> <span class="comp c-red">Auth</span> <span class="comp c-amb">API</span>
+  <span class="comp c-pur">Lambda</span> <span class="comp c-gld">Layer</span> <span class="comp c-grn">Table</span>
+  <span class="comp c-pur">Model</span> <span class="comp c-cyn">KnowledgeBase</span> <span class="comp c-amb">Queue</span>
+  <span class="comp c-nav">Scheduler</span> <span class="comp c-red">Email</span> <span class="comp c-grn">Logging</span>
+  <span class="comp c-blu">Workflow</span>
+</p>
+<p style="margin-top:10px;"><strong>Relationship Types:</strong>
+  <span class="comp c-nav">READS_FROM</span> <span class="comp c-red">WRITES_TO</span> <span class="comp c-amb">TRIGGERS</span>
+  <span class="comp c-pur">ROUTES_TO</span> <span class="comp c-gld">USES_LAYER</span> <span class="comp c-cyn">STREAMS_FROM</span>
+  <span class="comp c-grn">RETRIEVES_FROM</span> <span class="comp c-blu">PUSHES_TO</span> <span class="comp c-nav">AUTHORIZES</span>
+  <span class="comp c-pur">INDEXES_INTO</span> <span class="comp c-red">FORWARDS_TO</span> <span class="comp c-amb">PART_OF</span>
+  <span class="comp c-grn">LOGS_TO</span>
+</p>
+
+<!-- ============================================================ S10 PRODUCT SPEC -->
+<h2 id="s10">10. Product Specification</h2>
+
+<h3>10.1 API Reference</h3>
+<h4>Graph API</h4>
+<table>
+  <tr><th>Endpoint</th><th>Method</th><th>Description</th></tr>
+  <tr><td><span class="ic">/api/graph/overview</span></td><td>GET</td><td>Node and edge counts by type</td></tr>
+  <tr><td><span class="ic">/api/graph/component/{name}</span></td><td>GET</td><td>Full subgraph for a specific component</td></tr>
+  <tr><td><span class="ic">/api/graph/dependencies/{name}</span></td><td>GET</td><td>Upstream dependencies (configurable depth)</td></tr>
+  <tr><td><span class="ic">/api/graph/consumers/{name}</span></td><td>GET</td><td>Downstream consumers / blast radius</td></tr>
+  <tr><td><span class="ic">/api/graph/workflow/{name}</span></td><td>GET</td><td>All components in a named workflow</td></tr>
+  <tr><td><span class="ic">/api/graph/query</span></td><td>POST</td><td>Execute custom Cypher query</td></tr>
+</table>
+<h4>Observability API</h4>
+<table>
+  <tr><th>Endpoint</th><th>Method</th><th>Description</th></tr>
+  <tr><td><span class="ic">/api/observability/root-cause/{component}</span></td><td>GET</td><td>Ranked probable causes for a symptomatic component</td></tr>
+  <tr><td><span class="ic">/api/observability/impact/{component}</span></td><td>GET</td><td>Full downstream blast radius</td></tr>
+  <tr><td><span class="ic">/api/observability/enriched-graph</span></td><td>GET</td><td>Topology with live health status overlay</td></tr>
+  <tr><td><span class="ic">/api/observability/singletons</span></td><td>GET</td><td>Components with no redundancy (SPOF candidates)</td></tr>
+  <tr><td><span class="ic">/api/events/record</span></td><td>POST</td><td>Record deployment, change, alarm, anomaly, or chaos-experiment event</td></tr>
+  <tr><td><span class="ic">/api/events/timeline</span></td><td>GET</td><td>Event stream across all components</td></tr>
+  <tr><td><span class="ic">/api/events/alarms</span></td><td>GET</td><td>Currently active (unresolved) alarms</td></tr>
+</table>
+
+<h3>10.2 Planned Integrations</h3>
+<table>
+  <tr><th>Integration</th><th>Status</th><th>Benefit</th></tr>
+  <tr><td>Neo4j Aura + DynamoDB</td><td>✅ Current</td><td>Graph + event storage</td></tr>
+  <tr><td>FastAPI REST + D3.js UI + Click CLI</td><td>✅ Current</td><td>All access patterns covered</td></tr>
+  <tr><td>GitHub Actions — auto-record deployments</td><td>🔲 Planned</td><td>Deployment events without manual recording</td></tr>
+  <tr><td>CI/CD test scoping hook</td><td>🔲 Planned</td><td>PR comment: blast radius + suggested test scope</td></tr>
+  <tr><td>CloudWatch → EventBridge → event store</td><td>🔲 Planned</td><td>Alarms auto-ingested; no manual recording needed</td></tr>
+  <tr><td>Slack <span class="ic">/blame &lt;component&gt;</span> command</td><td>🔲 Planned</td><td>Root cause results directly in incident channel</td></tr>
+  <tr><td>Chaos experiment scheduler</td><td>🔲 Planned</td><td>Run experiments on a cadence from the catalogue</td></tr>
+</table>
+
+<!-- ============================================================ S11 VALUE & ROI -->
+<h2 id="s11">11. Value &amp; ROI</h2>
+<table>
+  <tr><th>Activity</th><th>Without Tool</th><th>With Tool</th><th>Saving</th></tr>
+  <tr><td>Incident root cause investigation (MTTI)</td><td>~45 min</td><td>~5 min</td><td><strong>-89%</strong></td></tr>
+  <tr><td>Pre-deployment blast radius check</td><td>~20 min</td><td>~2 min</td><td><strong>-90%</strong></td></tr>
+  <tr><td>Generating test plan for a PR</td><td>~2 hr</td><td>~5 min</td><td><strong>-96%</strong></td></tr>
+  <tr><td>Planning a chaos experiment</td><td>4–8 hr</td><td>~30 min</td><td><strong>-94%</strong></td></tr>
+  <tr><td>Onboarding a new engineer to the architecture</td><td>~2 weeks</td><td>~2 days</td><td><strong>-80%</strong></td></tr>
+  <tr><td>CI pipeline runtime per PR</td><td>~12 min (full suite)</td><td>~4 min (scoped)</td><td><strong>-67%</strong></td></tr>
+</table>
+<div class="callout cg">
+  <strong>Beyond Time Savings</strong>
+  The tool transforms invisible risks into visible, queryable facts — SPOFs that were unknown until they caused production incidents become classified and prioritised before the first chaos experiment runs. Architectural gaps (missing DLQs, missing alarms) surface as structured action items rather than post-mortem findings.
+</div>
+
+<!-- ============================================================ S12 ADOPTION ROADMAP -->
+<h2 id="s12">12. Adoption Roadmap</h2>
+<table>
+  <tr><th>Phase</th><th>Timeline</th><th>Deliverables</th></tr>
+  <tr>
+    <td><strong>Phase 1 — Foundation</strong></td><td>✅ Complete</td>
+    <td>Graph loaded, CLI + REST API + Web UI, manual event recording, root cause + impact APIs, enriched graph with health overlay</td>
+  </tr>
+  <tr>
+    <td><strong>Phase 2 — Pipeline Integration</strong></td><td>Next 30 days</td>
+    <td>GitHub Actions deployment recording, CI/CD test scoping hook, PR comment bot with blast radius + test scope, graph auto-refresh on merge</td>
+  </tr>
+  <tr>
+    <td><strong>Phase 3 — Alerting Integration</strong></td><td>Next 60 days</td>
+    <td>EventBridge → CloudWatch alarm auto-ingestion, on-call runbook integration, Slack <span class="ic">/blame</span> command, root cause auto-triggered on alert</td>
+  </tr>
+  <tr>
+    <td><strong>Phase 4 — Chaos Engineering</strong></td><td>Next 90 days</td>
+    <td>Structured chaos catalogue published, first 3 experiments executed (CHX-001–003), gap remediation (DLQs, alarms), SPOF dashboard, experiment scheduler</td>
+  </tr>
+</table>
+
+<hr>
+<div class="footer">
+  Dependency Mapping Tool &mdash; Business Case &amp; Product Document &mdash; v1.1 &mdash; March 2026<br>
+  The <span style="font-family: monospace;">architecture_graph.cypher</span> file is the authoritative source of truth. Update it in the same PR as any infrastructure or application change.
+</div>
+
+</body>
+</html>

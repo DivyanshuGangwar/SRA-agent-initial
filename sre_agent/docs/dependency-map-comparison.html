@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Building System Dependency Maps — Trace-Based vs Code-Based</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 16mm;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    color: #1a1a2e;
+    line-height: 1.6;
+    background: #fff;
+    padding: 36px 40px;
+    max-width: 920px;
+    margin: 0 auto;
+  }
+
+  /* ---- Cover ---- */
+  .cover {
+    text-align: center;
+    padding: 44px 0 36px;
+    border-bottom: 3px solid #0f3460;
+    margin-bottom: 36px;
+  }
+  .cover h1 { font-size: 28px; color: #0f3460; margin-bottom: 6px; letter-spacing: -0.5px; }
+  .cover .subtitle { font-size: 17px; color: #16213e; font-weight: 300; margin-bottom: 18px; }
+  .cover .meta { font-size: 12.5px; color: #777; }
+  .cover .meta span { margin: 0 10px; }
+
+  /* ---- Headings ---- */
+  h2 {
+    font-size: 19px; color: #0f3460;
+    border-bottom: 2px solid #e94560;
+    padding-bottom: 5px; margin: 34px 0 14px;
+    page-break-after: avoid;
+  }
+  h3 { font-size: 15px; color: #16213e; margin: 22px 0 8px; page-break-after: avoid; }
+  h4 { font-size: 13.5px; color: #533483; margin: 14px 0 6px; }
+  p { margin: 7px 0; font-size: 13.5px; }
+  ul, ol { margin: 6px 0 6px 22px; font-size: 13.5px; }
+  li { margin: 3px 0; }
+
+  /* ---- Tables ---- */
+  table {
+    width: 100%; border-collapse: collapse;
+    margin: 10px 0 18px; font-size: 12.5px;
+    page-break-inside: avoid;
+  }
+  th { background: #0f3460; color: #fff; padding: 7px 10px; text-align: left; font-weight: 600; }
+  td { padding: 6px 10px; border-bottom: 1px solid #e0e0e0; vertical-align: top; }
+  tr:nth-child(even) td { background: #f8f9fa; }
+
+  /* ---- Code / Pre ---- */
+  pre {
+    background: #1a1a2e; color: #e0e0e0;
+    padding: 14px 18px; border-radius: 6px;
+    overflow-x: auto; font-size: 12px; line-height: 1.5;
+    margin: 8px 0 14px; page-break-inside: avoid;
+  }
+  code { font-family: 'SF Mono', 'Fira Code', Consolas, monospace; }
+  .ic {
+    background: #eef2ff; padding: 1px 5px; border-radius: 3px;
+    font-size: 12.5px; color: #533483;
+    font-family: 'SF Mono', 'Fira Code', Consolas, monospace;
+  }
+
+  /* ---- Callouts ---- */
+  .callout {
+    border-left: 4px solid; padding: 10px 14px; margin: 14px 0;
+    border-radius: 0 6px 6px 0; font-size: 13px; page-break-inside: avoid;
+  }
+  .callout strong { display: block; margin-bottom: 3px; }
+  .cb { border-color: #0f3460; background: #eef2ff; }
+  .cr { border-color: #e94560; background: #fff5f5; }
+  .cg { border-color: #2ecc71; background: #f0fff4; }
+  .ca { border-color: #f39c12; background: #fffbeb; }
+  .cp { border-color: #533483; background: #f5f0ff; }
+
+  /* ---- Diagrams ---- */
+  .diagram {
+    background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px;
+    padding: 18px; margin: 14px 0;
+    font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; line-height: 1.5;
+    page-break-inside: avoid; overflow-x: auto;
+    white-space: pre;
+  }
+  .diagram .title { font-family: sans-serif; font-weight: 700; color: #0f3460; margin-bottom: 10px; font-size: 14px; white-space: normal; }
+
+  /* ---- Comparison Indicators ---- */
+  .yes { color: #2e7d32; font-weight: 700; }
+  .no { color: #c62828; font-weight: 700; }
+  .mid { color: #e65100; font-weight: 700; }
+
+  /* ---- Stats grid ---- */
+  .stats {
+    display: flex; gap: 16px; margin: 14px 0; flex-wrap: wrap;
+  }
+  .stat-card {
+    flex: 1; min-width: 140px; background: #f0f4ff; border: 1px solid #c5cae9;
+    border-radius: 8px; padding: 14px 16px; text-align: center;
+    page-break-inside: avoid;
+  }
+  .stat-card .num { font-size: 14px; font-weight: 700; color: #0f3460; }
+  .stat-card .lbl { font-size: 11px; color: #666; margin-top: 2px; }
+
+  /* ---- Two-column cards ---- */
+  .card-grid {
+    display: flex; gap: 16px; margin: 14px 0; flex-wrap: wrap;
+  }
+  .card-grid .card {
+    flex: 1; min-width: 280px; border: 1px solid #dee2e6; border-radius: 8px;
+    padding: 16px; page-break-inside: avoid;
+  }
+  .card h4 { margin-top: 0; }
+  .card-pros { border-top: 3px solid #2ecc71; background: #f9fffe; }
+  .card-cons { border-top: 3px solid #e94560; background: #fffafa; }
+  .card-pros li::marker { color: #2ecc71; }
+  .card-cons li::marker { color: #e94560; }
+
+  /* ---- Summary cards ---- */
+  .summary-grid {
+    display: flex; gap: 14px; margin: 14px 0; flex-wrap: wrap;
+  }
+  .summary-card {
+    flex: 1; min-width: 200px; border-radius: 8px;
+    padding: 14px 16px; page-break-inside: avoid;
+    font-size: 12.5px;
+  }
+  .summary-card strong { display: block; margin-bottom: 4px; font-size: 13px; }
+  .s-yellow { background: #fffbeb; border: 1px solid #f39c12; }
+  .s-yellow strong { color: #e65100; }
+  .s-green { background: #f0fff4; border: 1px solid #2ecc71; }
+  .s-green strong { color: #2e7d32; }
+  .s-blue { background: #eef2ff; border: 1px solid #2196f3; }
+  .s-blue strong { color: #1565c0; }
+  .s-purple { background: #f5f0ff; border: 1px solid #9c27b0; }
+  .s-purple strong { color: #6a1b9a; }
+
+  /* ---- Flow steps ---- */
+  .flow { margin: 12px 0 16px 12px; border-left: 3px solid #0f3460; padding-left: 18px; }
+  .flow-step {
+    position: relative; margin-bottom: 10px; font-size: 13px;
+    page-break-inside: avoid;
+  }
+  .flow-step::before {
+    content: attr(data-step);
+    position: absolute; left: -30px; top: 1px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: #0f3460; color: #fff; font-size: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700;
+  }
+  .flow-step .step-title { font-weight: 600; color: #16213e; }
+  .flow-step .step-desc { color: #555; font-size: 12.5px; }
+
+  .page-break { page-break-before: always; }
+  .footer {
+    margin-top: 44px; padding-top: 14px; border-top: 1px solid #dee2e6;
+    font-size: 11px; color: #999; text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- COVER -->
+<!-- ============================================================ -->
+<div class="cover">
+  <h1>Building System Dependency Maps</h1>
+  <div class="subtitle">Trace-Based vs Code-Based Approaches for Distributed Systems</div>
+  <div class="meta">
+    <span>Architecture Reference</span>
+    <span>|</span>
+    <span>February 2025</span>
+    <span>|</span>
+    <span>v1.0</span>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- TOC -->
+<!-- ============================================================ -->
+<h2>Table of Contents</h2>
+<ol style="font-size: 13.5px; line-height: 2.1;">
+  <li><strong>Overview</strong> &mdash; Two fundamental approaches to dependency discovery</li>
+  <li><strong>Code-Based Approach</strong> &mdash; Static analysis of source code &amp; IaC</li>
+  <li><strong>Trace-Based Approach</strong> &mdash; Runtime discovery from distributed traces</li>
+  <li><strong>Head-to-Head Comparison</strong> &mdash; 17-dimension comparison table</li>
+  <li><strong>Pros &amp; Cons</strong> &mdash; Detailed strengths and weaknesses</li>
+  <li><strong>When to Use Which</strong> &mdash; Decision guide by use case</li>
+  <li><strong>The Hybrid Approach</strong> &mdash; Combining both for maximum coverage</li>
+  <li><strong>Getting Started</strong> &mdash; Platform-specific quick starts &amp; cost estimates</li>
+  <li><strong>Key Takeaways</strong> &mdash; Summary and recommendations</li>
+</ol>
+
+
+<!-- ============================================================ -->
+<!-- 1. OVERVIEW -->
+<!-- ============================================================ -->
+<h2>1. Overview</h2>
+
+<p>System dependency maps are critical for incident response, root cause analysis, change impact assessment, and capacity planning. As distributed systems grow, understanding <em>what depends on what</em> becomes the foundation of operational reliability.</p>
+
+<p>There are two fundamentally different strategies to build these maps &mdash; each with distinct strengths and trade-offs.</p>
+
+<div class="stats">
+  <div class="stat-card">
+    <div class="num">Code / IaC Analysis</div>
+    <div class="lbl">STATIC &middot; Design intent &middot; What CAN happen</div>
+  </div>
+  <div class="stat-card">
+    <div class="num">Distributed Tracing</div>
+    <div class="lbl">DYNAMIC &middot; Runtime truth &middot; What DOES happen</div>
+  </div>
+</div>
+
+<h3>Code / IaC-Based</h3>
+<p>Dependencies are discovered by analyzing source code, Infrastructure-as-Code (Terraform, CDK, CloudFormation), configuration files, and API contracts. The resulting graph represents <strong>design intent</strong> &mdash; what the system is <em>supposed</em> to look like.</p>
+
+<h4>Sources include:</h4>
+<ul>
+  <li>IaC templates (Terraform, CDK, CloudFormation, Pulumi)</li>
+  <li>Source code imports, HTTP client configurations, SDK calls</li>
+  <li>API gateway route definitions and service mesh configs</li>
+  <li>Database connection strings and queue bindings</li>
+  <li>Kubernetes manifests, Docker Compose files</li>
+  <li>Service catalog / registry entries (Backstage, etc.)</li>
+</ul>
+
+<h3>Trace-Based</h3>
+<p>Services instrumented with OpenTelemetry, AWS X-Ray, Datadog, or similar tools propagate trace context through every request. A backend aggregates parent-child span pairs to <strong>automatically discover</strong> the dependency graph from live traffic. The graph represents <em>runtime reality</em>.</p>
+
+<h4>How it works:</h4>
+<ul>
+  <li>W3C <span class="ic">traceparent</span> header propagated through every request</li>
+  <li>Each inter-service call creates CLIENT + SERVER span pairs</li>
+  <li>Backend pairs spans to discover service-to-service edges</li>
+  <li>Aggregates metrics per edge: latency, error rate, throughput</li>
+  <li>Graph evolves automatically as traffic patterns change</li>
+</ul>
+
+
+<!-- ============================================================ -->
+<!-- 2. CODE-BASED -->
+<!-- ============================================================ -->
+<div class="page-break"></div>
+<h2>2. Code-Based Approach &mdash; Deep Dive</h2>
+
+<p>Code-based maps are built by parsing the artifacts that define a system's architecture. This can be done manually (a human reads code and encodes relationships) or semi-automatically using static analysis tools.</p>
+
+<div class="diagram"><div class="title">Code-Based Discovery Pipeline</div>
+Source Artifacts                    Analysis                        Graph Database
+┌─────────────────────┐    ┌─────────────────────────────┐    ┌──────────────────────┐
+│                      │    │                             │    │                      │
+│  Terraform / CDK     │    │  IaC Parser                 │    │  Graph Store          │
+│  ┌───────────────┐   │    │  ┌─────────────────────┐    │    │  (Neo4j, Neptune,     │
+│  │ resource defs  │──┼───▶│  │ Extract resources   │    │    │   TigerGraph, etc.)  │
+│  └───────────────┘   │    │  │ & relationships      │    │    │                      │
+│                      │    │  └─────────┬───────────┘    │    │  Nodes:               │
+│  Source Code         │    │            │                │    │  ┌─────┐  ┌─────┐     │
+│  ┌───────────────┐   │    │  ┌─────────▼───────────┐    │    │  │Svc A│─▶│DB X │     │
+│  │ SDK calls,    │──┼───▶│  │ Merge & deduplicate  │───┼───▶│  └─────┘  └─────┘     │
+│  │ imports, URLs │   │    │  │ into unified graph   │    │    │      │               │
+│  └───────────────┘   │    │  └─────────┬───────────┘    │    │    ┌─▼───┐            │
+│                      │    │            │                │    │    │Svc B│            │
+│  K8s Manifests       │    │  ┌─────────▼───────────┐    │    │    └─────┘            │
+│  ┌───────────────┐   │    │  │ Enrich with metadata │    │    │                      │
+│  │ services,     │──┼───▶│  │ (owners, configs,    │    │    │  Edges carry:         │
+│  │ ingress, etc. │   │    │  │  SLOs, runbooks)     │    │    │  • Relationship type  │
+│  └───────────────┘   │    │  └─────────────────────┘    │    │  • Config metadata    │
+│                      │    │                             │    │  • Owner / team       │
+│  Service Catalog     │    │                             │    │                      │
+│  ┌───────────────┐   │    │                             │    │                      │
+│  │ Backstage,    │──┼───▶│                             │    │                      │
+│  │ registry YAML │   │    │                             │    │                      │
+│  └───────────────┘   │    └─────────────────────────────┘    └──────────────────────┘
+└─────────────────────┘</div>
+
+<h3>What Code Analysis Captures</h3>
+<ul>
+  <li><strong>Typed relationships</strong> &mdash; Not just "A talks to B" but "A READS_FROM B", "A AUTHENTICATES_WITH C", "A STREAMS_FROM D"</li>
+  <li><strong>Infrastructure dependencies</strong> &mdash; IAM roles, VPC peering, security groups, DNS, load balancers, CDN origins</li>
+  <li><strong>Resource configuration</strong> &mdash; Memory limits, timeouts, scaling policies, partition keys, retention periods</li>
+  <li><strong>Workflow/business process semantics</strong> &mdash; Named multi-step flows with ordered steps and branch logic</li>
+  <li><strong>Cold paths &amp; disaster recovery</strong> &mdash; Failover targets, DLQs, retry destinations that may never receive traffic</li>
+</ul>
+
+<div class="callout cb">
+  <strong>Key Insight</strong>
+  Code-based maps model <em>capability</em> &mdash; every path the system <em>can</em> take, whether or not it has been exercised recently. This makes them invaluable for pre-deployment review and blast radius analysis.
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 3. TRACE-BASED -->
+<!-- ============================================================ -->
+<h2>3. Trace-Based Approach &mdash; Deep Dive</h2>
+
+<h3>Span Relationships Form a Service Graph</h3>
+<p>Every inter-service call produces two spans: a <strong>CLIENT</strong> span in the caller and a <strong>SERVER</strong> span in the callee, linked by the same trace ID. The graph construction algorithm:</p>
+<ol>
+  <li>Build a span lookup indexed by <span class="ic">span_id</span> across all spans in a trace</li>
+  <li>When a child span belongs to a different <span class="ic">service.name</span> than its parent, record a dependency edge</li>
+  <li>Determine direction from span kind (CLIENT &rarr; SERVER, PRODUCER &rarr; CONSUMER)</li>
+  <li>Aggregate edges across thousands of traces: compute call counts, error rates, latency percentiles</li>
+</ol>
+
+<h3>Context Propagation (W3C TraceContext)</h3>
+<p>The W3C standard defines HTTP headers that enable automatic discovery:</p>
+<ul>
+  <li><strong><span class="ic">traceparent</span></strong> &mdash; Contains trace ID, parent span ID, and trace flags</li>
+  <li><strong><span class="ic">tracestate</span></strong> &mdash; Vendor-specific key-value pairs for extended context</li>
+</ul>
+<p>Auto-instrumentation libraries hook into HTTP clients, server frameworks, message queues, and database drivers to inject and extract context automatically &mdash; requiring zero code changes in most cases.</p>
+
+<h3>The Aggregation Pipeline</h3>
+<div class="diagram"><div class="title">Trace &rarr; Service Graph Pipeline</div>
+Services with OTel SDK              OTel Collector                  Visualization
+┌─────────────────────┐     ┌─────────────────────────────┐    ┌──────────────────┐
+│  Service A           │     │                             │    │                  │
+│  ┌───────────────┐   │     │  ┌─────────────────────┐    │    │  Service Graph   │
+│  │ CLIENT span   │───┼────▶│  │ ServiceGraph        │    │    │  ┌───┐   ┌───┐  │
+│  └───────────────┘   │     │  │ Connector           │────┼───▶│  │ A │──▶│ B │  │
+└─────────────────────┘     │  │                     │    │    │  └───┘   └─┬─┘  │
+                             │  │ Pairs CLIENT+SERVER │    │    │           │     │
+┌─────────────────────┐     │  │ spans, emits metrics │    │    │         ┌─▼─┐  │
+│  Service B           │     │  │ per edge:            │    │    │         │ C │  │
+│  ┌───────────────┐   │     │  │ • request_total     │    │    │         └───┘  │
+│  │ SERVER span   │───┼────▶│  │ • request_failed    │    │    │                │
+│  │ CLIENT span   │───┼────▶│  │ • duration_seconds  │    │    │  Edges show:   │
+│  └───────────────┘   │     │  └─────────────────────┘    │    │  latency, RPS  │
+└─────────────────────┘     │                             │    │  error rate    │
+                             │  Load-balanced by trace ID  │    │                │
+┌─────────────────────┐     │  (all spans of one trace    │    └──────────────────┘
+│  Service C           │     │   go to same collector)     │
+│  ┌───────────────┐   │     └─────────────────────────────┘
+│  │ SERVER span   │───┘
+│  └───────────────┘   │
+└─────────────────────┘</div>
+
+<h3>Tools That Build Service Maps from Traces</h3>
+<table>
+  <thead>
+    <tr><th>Tool</th><th>How It Works</th><th>Best For</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>AWS X-Ray</strong></td><td>Combines segments with matching trace IDs; creates inferred nodes for uninstrumented AWS resources</td><td>AWS-native (Lambda, ECS, EC2)</td></tr>
+    <tr><td><strong>Jaeger</strong></td><td>Periodic dependency analysis scans stored traces; extracts one-hop service-to-service edges</td><td>Open-source, self-hosted, OTLP-native</td></tr>
+    <tr><td><strong>OTel Collector</strong></td><td>ServiceGraph connector pairs CLIENT+SERVER spans in-memory, emits Prometheus metrics per edge</td><td>Vendor-neutral, feeds Grafana</td></tr>
+    <tr><td><strong>Datadog APM</strong></td><td>Auto-detects frameworks &amp; databases; Request Flow Map shows actual request paths</td><td>Managed SaaS, auto-discovery</td></tr>
+    <tr><td><strong>Grafana Tempo</strong></td><td>Integrates with OTel service graph; renders node graph panels in Grafana dashboards</td><td>Grafana ecosystem, cost-effective</td></tr>
+    <tr><td><strong>Zipkin</strong></td><td>Dependency linker analyzes stored traces to build a directed dependency graph</td><td>Lightweight, simple, mature</td></tr>
+  </tbody>
+</table>
+
+<div class="callout cp">
+  <strong>Key Insight</strong>
+  Trace-based maps model <em>behavior</em> &mdash; the paths the system <em>actually takes</em> at runtime. This makes them invaluable for incident response and performance analysis, but they can only show what has been exercised within the observation window.
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 4. HEAD-TO-HEAD -->
+<!-- ============================================================ -->
+<div class="page-break"></div>
+<h2>4. Head-to-Head Comparison</h2>
+
+<table>
+  <thead>
+    <tr><th style="width:22%">Dimension</th><th style="width:39%">Code / IaC-Based</th><th style="width:39%">Trace-Based</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Discovery</strong></td><td>Manual or semi-automated &mdash; parse code, IaC, configs</td><td>Automatic &mdash; emerges from live traffic</td></tr>
+    <tr><td><strong>What It Shows</strong></td><td>Design intent &mdash; what the system <em>can</em> do</td><td>Runtime truth &mdash; what the system <em>actually does</em></td></tr>
+    <tr><td><strong>Path Coverage</strong></td><td><span class="yes">&#10003;</span> Complete &mdash; cold paths, DR, batch, error recovery</td><td><span class="mid">&#9679;</span> Only paths exercised during observation window</td></tr>
+    <tr><td><strong>Metadata</strong></td><td><span class="yes">&#10003;</span> Resource configs, IAM, scaling, owners, SLOs</td><td><span class="no">&#10007;</span> Service names + span attributes only</td></tr>
+    <tr><td><strong>Relationship Types</strong></td><td><span class="yes">&#10003;</span> Semantic (reads, writes, authenticates, streams)</td><td><span class="no">&#10007;</span> Generic: "A calls B" (direction only)</td></tr>
+    <tr><td><strong>Runtime Metrics</strong></td><td><span class="no">&#10007;</span> No latency, throughput, or error rates</td><td><span class="yes">&#10003;</span> Latency P50/P95/P99, error rates, RPS per edge</td></tr>
+    <tr><td><strong>Dynamic Deps</strong></td><td><span class="no">&#10007;</span> Misses feature flags, A/B tests, runtime routing</td><td><span class="yes">&#10003;</span> Captures actual runtime paths</td></tr>
+    <tr><td><strong>Infra Visibility</strong></td><td><span class="yes">&#10003;</span> VPCs, IAM, DNS, LBs, queues, DLQs</td><td><span class="no">&#10007;</span> Application-layer calls only</td></tr>
+    <tr><td><strong>Maintenance</strong></td><td><span class="no">&#10007;</span> Must update on every architecture change</td><td><span class="yes">&#10003;</span> Self-updating as traffic flows</td></tr>
+    <tr><td><strong>Drift Risk</strong></td><td><span class="no">&#10007;</span> Graph can silently diverge from reality</td><td><span class="yes">&#10003;</span> Always reflects current state</td></tr>
+    <tr><td><strong>Initial Setup</strong></td><td><span class="yes">&#10003;</span> Low &mdash; build graph from existing artifacts</td><td><span class="mid">&#9679;</span> Medium-High &mdash; instrument all services</td></tr>
+    <tr><td><strong>Ongoing Cost</strong></td><td><span class="yes">&#10003;</span> Low &mdash; graph database only</td><td><span class="no">&#10007;</span> Significant (storage, collector infra, vendor)</td></tr>
+    <tr><td><strong>Pre-Production</strong></td><td><span class="yes">&#10003;</span> Works before first deployment</td><td><span class="no">&#10007;</span> Requires live traffic to function</td></tr>
+    <tr><td><strong>Business Context</strong></td><td><span class="yes">&#10003;</span> Workflow names, processes, ordered steps</td><td><span class="no">&#10007;</span> Raw call chains, no business semantics</td></tr>
+    <tr><td><strong>Root Cause</strong></td><td>Graph traversal + upstream/downstream discovery</td><td>Follow the exact failing request across services</td></tr>
+    <tr><td><strong>Time-Window</strong></td><td><span class="mid">&#9679;</span> Static topology; health overlay time-filterable</td><td><span class="yes">&#10003;</span> Native &mdash; the graph IS the time window</td></tr>
+    <tr><td><strong>Team Scaling</strong></td><td><span class="no">&#10007;</span> Linear effort &mdash; more services = more work</td><td><span class="yes">&#10003;</span> Zero marginal effort per new service</td></tr>
+  </tbody>
+</table>
+
+
+<!-- ============================================================ -->
+<!-- 5. PROS & CONS -->
+<!-- ============================================================ -->
+<h2>5. Pros &amp; Cons in Detail</h2>
+
+<h3>Code / IaC-Based Approach</h3>
+<div class="card-grid">
+  <div class="card card-pros">
+    <h4>Strengths</h4>
+    <ul>
+      <li><strong>Complete topology from day zero</strong> &mdash; every possible path mapped, even those never triggered</li>
+      <li><strong>Semantically rich edges</strong> &mdash; understand <em>why</em> services interact, not just that they do</li>
+      <li><strong>Infrastructure awareness</strong> &mdash; IAM, VPC, DNS, load balancers, queues, DLQs, storage policies</li>
+      <li><strong>What-if analysis</strong> &mdash; "if this DB goes down, what's affected?" without waiting for failure</li>
+      <li><strong>Zero runtime overhead</strong> &mdash; no CPU, memory, or network impact on production</li>
+      <li><strong>Pre-production reviews</strong> &mdash; validate architecture in CI/CD before deploying</li>
+      <li><strong>Compliance &amp; audit</strong> &mdash; document every dependency for regulatory requirements</li>
+    </ul>
+  </div>
+  <div class="card card-cons">
+    <h4>Weaknesses</h4>
+    <ul>
+      <li><strong>Manual maintenance</strong> &mdash; graph must be updated with every architecture change</li>
+      <li><strong>Silent drift</strong> &mdash; no built-in validation that graph matches production reality</li>
+      <li><strong>No runtime insight</strong> &mdash; can't show latency, throughput, error rates, or traffic patterns</li>
+      <li><strong>Misses dynamic behavior</strong> &mdash; feature flags, A/B tests, runtime routing, service discovery</li>
+      <li><strong>Scales linearly</strong> &mdash; effort grows proportionally with services and teams</li>
+      <li><strong>Quality depends on author</strong> &mdash; incomplete analysis leads to incomplete maps</li>
+      <li><strong>Point-in-time snapshot</strong> &mdash; stale the moment it's created unless continuously updated</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Trace-Based Approach</h3>
+<div class="card-grid">
+  <div class="card card-pros">
+    <h4>Strengths</h4>
+    <ul>
+      <li><strong>Zero-maintenance discovery</strong> &mdash; services and edges appear/disappear automatically</li>
+      <li><strong>Runtime truth</strong> &mdash; shows exactly what's happening, not what you think</li>
+      <li><strong>Rich operational metrics</strong> &mdash; latency percentiles, error rates, throughput per edge</li>
+      <li><strong>Catches unknown deps</strong> &mdash; undocumented calls and shadow dependencies discovered</li>
+      <li><strong>Time-window filtering native</strong> &mdash; "show last 1h / 24h / 7d" is built-in</li>
+      <li><strong>Drift is impossible</strong> &mdash; the map always reflects live production behavior</li>
+      <li><strong>Scales with zero effort</strong> &mdash; new instrumented services auto-extend the graph</li>
+    </ul>
+  </div>
+  <div class="card card-cons">
+    <h4>Weaknesses</h4>
+    <ul>
+      <li><strong>Sampling bias</strong> &mdash; at 1-10% sampling, infrequent paths may never appear</li>
+      <li><strong>Cold path blindness</strong> &mdash; DR failover, batch jobs, error recovery may be invisible</li>
+      <li><strong>No infra visibility</strong> &mdash; can't see IAM, networking, storage config, queue DLQs</li>
+      <li><strong>Shallow semantics</strong> &mdash; "A calls B" but not "A reads user records from B's table"</li>
+      <li><strong>Instrumentation gaps</strong> &mdash; one uninstrumented service breaks the trace chain</li>
+      <li><strong>Cost at scale</strong> &mdash; 10K traces/s &times; 20 spans &times; 4KB &asymp; 69TB/day unsampled</li>
+      <li><strong>Requires live traffic</strong> &mdash; useless for pre-deployment architecture review</li>
+      <li><strong>Async complexity</strong> &mdash; message queues with delayed processing create fragmented traces</li>
+    </ul>
+  </div>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 6. WHEN TO USE WHICH -->
+<!-- ============================================================ -->
+<div class="page-break"></div>
+<h2>6. When to Use Which Approach</h2>
+
+<h3>Use Code-Based When You Need&hellip;</h3>
+<table>
+  <thead><tr><th>Use Case</th><th>Why Code-Based Wins</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Blast radius analysis</strong></td><td>"If Redis goes down, what breaks?" &mdash; requires full topology including cold paths</td></tr>
+    <tr><td><strong>Pre-deployment review</strong></td><td>Validate architecture in CI/CD before it reaches production</td></tr>
+    <tr><td><strong>Compliance &amp; audit</strong></td><td>Document all dependencies for SOC 2, HIPAA, PCI-DSS requirements</td></tr>
+    <tr><td><strong>Infrastructure planning</strong></td><td>Understand IAM chains, VPC dependencies, networking topology</td></tr>
+    <tr><td><strong>Onboarding</strong></td><td>Rich semantic graph helps new engineers understand the system quickly</td></tr>
+    <tr><td><strong>Disaster recovery</strong></td><td>DR paths may never carry traffic until the moment they're needed</td></tr>
+  </tbody>
+</table>
+
+<h3>Use Trace-Based When You Need&hellip;</h3>
+<table>
+  <thead><tr><th>Use Case</th><th>Why Trace-Based Wins</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Incident response</strong></td><td>Follow the exact failing request path, see which hop introduced latency or errors</td></tr>
+    <tr><td><strong>Performance optimization</strong></td><td>P95/P99 latency per edge reveals exactly where to optimize</td></tr>
+    <tr><td><strong>Capacity planning</strong></td><td>Request volume per edge shows which dependencies need scaling</td></tr>
+    <tr><td><strong>Unknown dependencies</strong></td><td>Discovers calls that no one documented or remembers adding</td></tr>
+    <tr><td><strong>Dynamic routing</strong></td><td>Feature flags, A/B tests, canary deployments create runtime-only paths</td></tr>
+    <tr><td><strong>Health dashboards</strong></td><td>Real-time error rates and latency per service and per edge</td></tr>
+  </tbody>
+</table>
+
+
+<!-- ============================================================ -->
+<!-- 7. HYBRID APPROACH -->
+<!-- ============================================================ -->
+<h2>7. The Hybrid Approach &mdash; Best of Both Worlds</h2>
+
+<p>The two approaches are <strong>complementary, not competing</strong>. A hybrid model combines the complete, semantically rich graph from code analysis with the operational reality from traces.</p>
+
+<div class="diagram"><div class="title">Hybrid Architecture</div>
+┌──────────────────────────────────────────────────────────────────────────┐
+│                        HYBRID DEPENDENCY MAP                            │
+│                                                                         │
+│   ┌─────────────────────┐            ┌──────────────────────────┐       │
+│   │   Code-Based Layer  │            │    Trace-Based Layer     │       │
+│   │   (Graph Database)  │            │    (APM / OTel / X-Ray)  │       │
+│   │                     │            │                          │       │
+│   │  • Full topology     │            │  • Runtime metrics       │       │
+│   │  • Semantic edges    │            │  • Actual traffic paths  │       │
+│   │  • Infra deps        │───merge───▶│  • Error rates / latency │       │
+│   │  • Config metadata   │            │  • Request volume        │       │
+│   │  • Workflow defs     │            │  • Dynamic routing       │       │
+│   └─────────────────────┘            └──────────────────────────┘       │
+│                          \            /                                  │
+│                           \          /                                   │
+│                      ┌─────▼────────▼──────┐                            │
+│                      │  Enriched Map View   │                           │
+│                      │                      │   ┌────────────────────┐  │
+│                      │  • Full topology     │   │  DRIFT DETECTION   │  │
+│                      │    (even cold paths) │   │                    │  │
+│                      │  • Live health from  │   │  In code but no    │  │
+│                      │    traces            │   │  traces? Dead code │  │
+│                      │  • Drift detection   │   │                    │  │
+│                      │    (graph vs traces) │   │  In traces but not │  │
+│                      │  • Rich semantic +   │   │  code? Shadow dep  │  │
+│                      │    operational data  │   └────────────────────┘  │
+│                      └─────────────────────┘                            │
+└──────────────────────────────────────────────────────────────────────────┘</div>
+
+<h3>Implementation Steps</h3>
+<div class="flow">
+  <div class="flow-step" data-step="1">
+    <div class="step-title">Build the code-based graph as your foundation</div>
+    <div class="step-desc">Parse IaC, source code, and service catalogs into a graph database. This is your source of truth for topology, semantics, infrastructure dependencies, and business context. It works from day zero.</div>
+  </div>
+  <div class="flow-step" data-step="2">
+    <div class="step-title">Instrument services with distributed tracing</div>
+    <div class="step-desc">Use OpenTelemetry auto-instrumentation or your cloud provider's native tracing (X-Ray, Cloud Trace). Start with head-based sampling and upgrade to tail-based for error/latency capture.</div>
+  </div>
+  <div class="flow-step" data-step="3">
+    <div class="step-title">Overlay trace metrics onto graph edges</div>
+    <div class="step-desc">Periodically query your tracing backend's service graph API and enrich graph edges with real latency, error rate, and throughput data. Your map now shows semantic meaning <em>and</em> operational health.</div>
+  </div>
+  <div class="flow-step" data-step="4">
+    <div class="step-title">Implement drift detection</div>
+    <div class="step-desc">Compare the trace-discovered graph against the code-based graph. Alert when: (a) an edge exists in traces but not in the graph &mdash; shadow dependency, or (b) an edge exists in the graph but has zero traces &mdash; dead code or stale entry.</div>
+  </div>
+  <div class="flow-step" data-step="5">
+    <div class="step-title">Add time-window filtering to the combined view</div>
+    <div class="step-desc">Let operators filter the enriched map by time range. Static topology remains visible (dimmed for inactive edges), while trace-backed edges show live metrics for the selected window.</div>
+  </div>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 8. GETTING STARTED -->
+<!-- ============================================================ -->
+<div class="page-break"></div>
+<h2>8. Getting Started</h2>
+
+<h3>Platform-Specific Quick Starts</h3>
+<table>
+  <thead><tr><th>Platform</th><th>Trace Setup</th><th>Service Map Tool</th><th>Effort</th></tr></thead>
+  <tbody>
+    <tr><td><strong>AWS Lambda / ECS</strong></td><td>Enable X-Ray active tracing (single config flag)</td><td>X-Ray Trace Map + GetServiceGraph API</td><td>Hours</td></tr>
+    <tr><td><strong>Kubernetes</strong></td><td>OTel Collector as DaemonSet; auto-instrument with OTel Operator</td><td>Jaeger + Grafana Node Graph or Datadog APM</td><td>1&ndash;2 days</td></tr>
+    <tr><td><strong>GCP Cloud Run / GKE</strong></td><td>Enable Cloud Trace; OTel SDK with Cloud Trace exporter</td><td>Cloud Trace service graph + Grafana</td><td>Hours&ndash;1 day</td></tr>
+    <tr><td><strong>Azure Functions / AKS</strong></td><td>Enable Application Insights; OTel SDK with Azure Monitor exporter</td><td>Application Map in Azure Monitor</td><td>Hours&ndash;1 day</td></tr>
+    <tr><td><strong>Self-hosted / Hybrid</strong></td><td>OTel SDK auto-instrumentation + Collector with ServiceGraph connector</td><td>Jaeger + Grafana Tempo + Prometheus</td><td>2&ndash;5 days</td></tr>
+  </tbody>
+</table>
+
+<h3>Estimated Costs at Scale</h3>
+<table>
+  <thead><tr><th>Scale</th><th>Traces/Month</th><th>Self-Hosted (Jaeger + OTel)</th><th>Managed (X-Ray / Datadog)</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Small</strong> (&lt;10 services)</td><td>&lt;1M</td><td>~$0 (existing infra)</td><td>Free tier</td></tr>
+    <tr><td><strong>Medium</strong> (10&ndash;50 services)</td><td>1M&ndash;50M</td><td>$50&ndash;200/mo</td><td>$5&ndash;250/mo</td></tr>
+    <tr><td><strong>Large</strong> (50&ndash;500 services)</td><td>50M&ndash;1B</td><td>$200&ndash;2,000/mo</td><td>$250&ndash;5,000/mo</td></tr>
+    <tr><td><strong>Very Large</strong> (500+)</td><td>1B+</td><td>$2,000+/mo (dedicated)</td><td>$5,000+/mo (enterprise)</td></tr>
+  </tbody>
+</table>
+<p style="font-size:11px; color:#999; margin-top:4px;">* Costs assume 5&ndash;10% sampling rate. Tail-based sampling with error/latency capture adds ~30% overhead.</p>
+
+
+<!-- ============================================================ -->
+<!-- 9. KEY TAKEAWAYS -->
+<!-- ============================================================ -->
+<h2>9. Key Takeaways</h2>
+
+<div class="summary-grid">
+  <div class="summary-card s-yellow">
+    <strong>Don't Choose One &mdash; Use Both</strong>
+    Code-based gives you completeness, semantics, and infrastructure awareness.
+    Trace-based gives you runtime truth, operational metrics, and auto-discovery.
+    Neither alone is sufficient for production-grade observability.
+  </div>
+  <div class="summary-card s-green">
+    <strong>Code-Based Is Your Safety Net</strong>
+    Static maps catch what traces miss &mdash; cold paths, DR failover, infrastructure
+    dependencies, and everything before the first request. They're your pre-deployment
+    gate and compliance documentation.
+  </div>
+</div>
+<div class="summary-grid">
+  <div class="summary-card s-blue">
+    <strong>Traces Are Your Eyes in Production</strong>
+    Trace-based maps answer questions that matter during incidents: What's slow?
+    What's failing? What's the actual request path? How much traffic flows through
+    each edge? These answers don't exist in source code.
+  </div>
+  <div class="summary-card s-purple">
+    <strong>Drift Detection Is the Killer Feature</strong>
+    The hybrid's unique superpower: comparing what code says <em>should</em> exist with
+    what traces prove <em>does</em> exist. Shadow dependencies, dead code, and architectural
+    drift &mdash; caught automatically.
+  </div>
+</div>
+
+<div class="callout cg" style="margin-top: 24px;">
+  <strong>Recommendation</strong>
+  Start with a code-based graph for full topology and semantic context. Add distributed tracing incrementally &mdash; most cloud providers offer near-free tracing for small-to-medium workloads. The hybrid combination delivers a dependency map that is both complete and operationally accurate.
+</div>
+
+
+<!-- ============================================================ -->
+<!-- FOOTER -->
+<!-- ============================================================ -->
+<div class="footer">
+  Building System Dependency Maps: Trace-Based vs Code-Based &middot; Architecture Reference &middot; February 2025 &middot; v1.0
+</div>
+
+</body>
+</html>
